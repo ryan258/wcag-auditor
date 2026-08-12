@@ -23,11 +23,6 @@ from disk, require no CDN, and meet the same accessibility standard it reports o
 Add static criterion-to-Understanding URLs and optional technique IDs to the report model, then render
 them in all human-readable formats. **Effort: S**
 
-### 1.7 Finish authenticated audits
-
-Storage-state login is available. Add only the remaining options that have a clear security model:
-repeatable request headers/cookies with secret redaction, then an explicitly opt-in login-script escape
-hatch. **Effort: S–M**
 
 ### 1.8 Finish crawl controls
 
