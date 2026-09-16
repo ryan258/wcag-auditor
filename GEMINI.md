@@ -32,8 +32,8 @@ When given a task, follow this exact sequence:
 4. **Code:** Execute the changes strictly within our defined boundaries.
 
 5. Run the Pre-Commit Review
-   Write your plugin code and stage the changes using standard git commands (e.g., git add .).
+   Validate the changes against targeted tests without staging or committing (never stage or commit unless Ryan explicitly delegates that exact action).
 
 Trigger the review in your AI terminal by typing /review or prompting "Review my staged changes".
 
-Ensure Claude reads the architecture docs, checks the staged change's callers and consumers, and outputs the strict three-section review format before you commit.
+Ensure Claude reads the architecture docs, checks the change's callers and consumers, and outputs the strict three-section review format before any commit.
