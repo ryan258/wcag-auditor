@@ -16,11 +16,9 @@ setup(
     long_description_content_type="text/markdown",
     url="https://github.com/ryan258/wcag-auditor",
     packages=find_packages(),
-    python_requires=">=3.8",
+    python_requires=">=3.9",
     install_requires=[
-        "requests>=2.28.0",
-        "beautifulsoup4>=4.11.0",
-        "lxml>=4.9.0",
+        "playwright>=1.49.0",
         "click>=8.1.0",
         "rich>=13.0.0",
         "urllib3>=1.26.0",
@@ -28,9 +26,10 @@ setup(
     extras_require={
         "dev": [
             "pytest>=7.0.0",
+            "pytest-playwright>=0.4.0",
             "flake8>=5.0.0",
             "black>=22.0.0",
-            "mypy>=0.990"
+            "mypy>=0.990",
         ]
     },
     entry_points={
@@ -45,10 +44,10 @@ setup(
         "License :: OSI Approved :: MIT License",
         "Operating System :: OS Independent",
         "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3.8",
         "Programming Language :: Python :: 3.9",
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
         "Topic :: Software Development :: Testing",
         "Topic :: Internet :: WWW/HTTP",
     ],

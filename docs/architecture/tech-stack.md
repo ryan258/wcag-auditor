@@ -1,7 +1,7 @@
 # Tech Stack
 
-- Runtime shape: Python console application only; no web UI, service, worker, or browser runtime exists here.
-- Python floor: `>=3.8` from `pyproject.toml` and `setup.py`; do not introduce syntax or stdlib dependencies that require a higher floor unless packaging changes first.
+- Runtime shape: Python console application with Playwright Chromium for page inspection; no hosted web UI, service, or worker.
+- Python floor: `>=3.9` from `pyproject.toml` and `setup.py`; do not introduce syntax or stdlib dependencies that require a higher floor unless packaging changes first.
 - Observed local runtime: `.venv/bin/python` is `3.12.11`; keep behavior compatible with the floor, not just the local interpreter.
 - Entry point: `wcag-auditor -> wcag_auditor.cli:main`.
 - Build backend: `setuptools.build_meta`; package version is sourced from `wcag_auditor.__version__`, and the repository URL is `https://github.com/ryan258/wcag-auditor`.
