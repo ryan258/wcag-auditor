@@ -24,7 +24,7 @@ A command-line tool that audits websites for WCAG 2.2 compliance and generates a
 | **Robust** | Expanded ARIA validation, IDREF checks, status messages / live regions | 4.1.2, 4.1.3 |
 | **Core** | Missing labels, missing lang, empty links, empty buttons, missing title, autofocus | Various Level A |
 
-> **Note:** The auditor now mixes hard failures with **Needs Manual Review** findings. Treat the output as a strong certification workflow, not a substitute for manual accessibility validation on subjective criteria.
+> **Note:** The auditor now mixes hard failures with **Needs Manual Review** findings. Treat the output as audit evidence that requires human validation before conformance claims.
 
 > **Synthetic User Pass:** The optional AI reviewer layer is best used as a prioritization pass for likely usability and content issues. It is not a replacement for disabled human participants, moderated research, or formal accessibility conformance review.
 
@@ -110,3 +110,47 @@ uv run flake8
 ## License
 
 MIT
+
+## Evidence, CI, and saved reports
+
+The CLI returns **2** for failed or partial execution, zero audited pages, rule crashes,
+or truncated finding evidence. Reports are still saved by `audit` for diagnosis.
+`baseline update` refuses to replace its output in these cases. Increase
+`--max-findings-per-rule` when evidence is truncated, then rerun the audit.
+A completed audit with an impact at or above `--fail-on` returns **1**; otherwise it
+returns **0**. Exit 0 does not certify accessibility.
+
+The finding cap applies separately to violations and manual reviews for each rule
+and page. `rule_outcomes` and `total_detected_*` preserve uncapped observed counts;
+`total_violations` and `total_manual_reviews` describe retained active findings.
+Baselines suppress CI findings, while VPAT continues to distinguish known defects
+from unresolved manual reviews.
+
+Scope patterns are regular expressions by default. Use `glob:` explicitly for globs:
+
+```bash
+./run.sh audit https://example.com --exclude '/private/.*' --fail-on serious
+./run.sh audit https://example.com/docs/ --include 'glob:https://example.com/docs/*'
+./run.sh baseline update https://example.com --output baseline.json
+./run.sh audit https://example.com --format json --output audit.json
+./run.sh review export audit.json --format csv --output checklist.csv
+# Fill in verdicts, reviewer, and notes before merging:
+./run.sh review merge audit.json checklist.csv --output reviewed.json
+./run.sh render reviewed.json --format html --output reviewed.html
+```
+
+Scope applies to the seed and discovered URLs. Redirect destinations are checked
+before inspection; an out-of-scope redirect produces an incomplete audit rather
+than findings attributed to the requested page. Hash-router URLs retain their hash
+and document path.
+
+Saved JSON is versioned and can be rendered again without losing execution metadata
+or `n-a` adjudications. Legacy reports with colliding baseline fingerprints receive
+separate review occurrence IDs on export. Re-export old ambiguous checklists;
+merging ambiguous or mismatched IDs is rejected. Legacy automatic passes without
+page URLs retain an explicitly unknown per-page count rather than a fabricated zero.
+
+Manual checklists contain discovered review findings, not a complete assessment of
+all uncovered criteria. Rule passes describe the checks performed, not full WCAG
+criterion coverage. Keyboard-handler detection without interaction evidence remains
+advisory, including handlers installed by frameworks or `addEventListener`.

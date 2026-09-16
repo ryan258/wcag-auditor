@@ -29,6 +29,7 @@ def test_keyboard_accessibility_rule(page):
 
     assert len(violations) == 1
     assert "lacks keyboard event handlers" in violations[0]["message"]
+    assert violations[0]["finding_type"] == "needs_review"
 
 
 def test_keyboard_accessibility_rule_reviews_non_focusable_button_roles(page):
@@ -353,8 +354,9 @@ def test_target_size_rule(page):
     <html>
         <head>
             <style>
-                .small { width: 10px; height: 10px; }
+                .small { width: 10px; height: 10px; padding: 0; border: 0; }
                 .large { width: 44px; height: 44px; }
+                body { display: flex; gap: 0; align-items: start; }
             </style>
         </head>
         <body>

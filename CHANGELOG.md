@@ -5,6 +5,18 @@ This file records completed work. The active future plan lives in
 
 ## Unreleased
 
+### Review corrections — implementation awaiting local regression results
+
+- Preserve complete contrast outcomes before per-bucket evidence caps; record uncapped rule counts.
+- Reject partial execution, rule failures, and truncated evidence for CI success and baseline replacement.
+- Normalize actual saved JSON for rendering and preserve execution metadata and review adjudications.
+- Keep regex scope syntax compatible, add explicit `glob:` syntax, preserve hash routes, and check redirect destinations.
+- Distinguish suppressed manual reviews from defects in VPAT output.
+- Preserve legacy colliding review occurrences and reject ambiguous checklist IDs.
+- Correct inline target exemptions and spacing checks, keyboard-handler uncertainty, focusable disabled controls,
+  media applicability, and page provenance for automatic checks.
+- Add focused regression coverage; tests are intentionally left for the operator to run.
+
 ### Tranche 3: complete finding evidence and language-safe heuristics
 
 #### Changed

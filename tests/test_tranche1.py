@@ -153,11 +153,14 @@ def test_auditor_storage_state_and_delay(mock_sync_playwright):
     mock_browser = mock_playwright.chromium.launch.return_value
     mock_context = mock_browser.new_context.return_value
     mock_page = mock_context.new_page.return_value
+    mock_page.goto.return_value = None
+    mock_page.url = "https://example.com"
 
     with patch("wcag_auditor.auditor.Auditor._extract_links", return_value=[]), \
          patch("wcag_auditor.auditor.Auditor._check_page") as mock_check_page:
 
         mock_result = MagicMock()
+        mock_result.rule_outcomes = []
         mock_result.violations = []
         mock_result.warnings = []
         mock_result.passed = []
@@ -169,6 +172,7 @@ def test_auditor_storage_state_and_delay(mock_sync_playwright):
         auditor = Auditor(
             base_url="https://example.com",
             storage_state="state.json",
+            respect_robots=False,
             delay=100
         )
         auditor.audit()
