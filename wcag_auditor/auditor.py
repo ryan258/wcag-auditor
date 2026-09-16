@@ -1,5 +1,7 @@
 """Core auditing functionality for WCAG compliance."""
 
+import hashlib
+import fnmatch
 import logging
 import re
 import time
@@ -33,6 +35,7 @@ class AuditResult:
     page_title: Optional[str] = None
     timestamp: Optional[str] = None
     page_insights: Dict[str, Any] = field(default_factory=dict)
+    rule_outcomes: List[Dict[str, Any]] = field(default_factory=list)
 
 
 class Auditor:
@@ -77,9 +80,9 @@ class Auditor:
         self.scheme = parsed.scheme
         self.wcag_rules: List[AbstractRule] = get_core_rules()
 
-        # Compile include/exclude regexes
-        self.include_regexes = [re.compile(p) for p in self.includes]
-        self.exclude_regexes = [re.compile(p) for p in self.excludes]
+        # Compile include/exclude patterns (support globs and regexes)
+        self.include_regexes = [self._compile_pattern(p) for p in self.includes]
+        self.exclude_regexes = [self._compile_pattern(p) for p in self.excludes]
 
         # Initialize robot parser
         from urllib.robotparser import RobotFileParser
@@ -88,6 +91,15 @@ class Auditor:
         if respect_robots:
             self.robots_parser = RobotFileParser()
             self.robots_url = f"{self.scheme}://{self.base_domain}/robots.txt"
+
+    @staticmethod
+    def _compile_pattern(pattern: str) -> re.Pattern:
+        """Preserve regex syntax; glob patterns require an explicit glob: prefix."""
+        if pattern.startswith("glob:"):
+            return re.compile(fnmatch.translate(pattern[5:]))
+        if pattern.startswith("regex:"):
+            pattern = pattern[6:]
+        return re.compile(pattern)
 
     def _normalize_template(self, url: str) -> str:
         """Normalize URL paths into coarse page templates for representative sampling."""
@@ -150,21 +162,24 @@ class Auditor:
                     continue
 
                 if href.startswith("#/"):
-                    absolute = urljoin(f"{self.scheme}://{self.base_domain}/", href[1:])
+                    absolute = urljoin(current_url, href)
                 else:
                     absolute = urljoin(current_url, href)
 
                 parsed = urlparse(absolute)
-                path = parsed.path or "/"
-                if parsed.fragment.startswith("/"):
-                    path = parsed.fragment
-
                 if parsed.netloc != self.base_domain or parsed.scheme not in {"http", "https"}:
                     continue
+
+                path = parsed.path or "/"
+                fragment_part = ""
+                if parsed.fragment.startswith("/"):
+                    fragment_part = f"#{parsed.fragment}"
 
                 clean_url = f"{parsed.scheme}://{parsed.netloc}{path}"
                 if parsed.query:
                     clean_url += f"?{parsed.query}"
+                if fragment_part:
+                    clean_url += fragment_part
                 links.add(clean_url)
         except Exception as exc:
             logger.error("Error extracting links from %s: %s", current_url, exc)
@@ -192,8 +207,9 @@ class Auditor:
 
     def _collect_page_insights(self, page: Page, url: str) -> Dict[str, Any]:
         """Capture per-page metadata needed for site-level findings and WCAG-EM reporting."""
-        insights = page.evaluate(
-            """() => {
+        try:
+            raw_insights = page.evaluate(
+                """() => {
                 const normalizeText = value => (value || '').replace(/\\s+/g, ' ').trim();
                 const byIdText = id => {
                     if (!id) {
@@ -264,12 +280,22 @@ class Auditor:
                             .map(token => byIdText(token))
                             .filter(Boolean)
                             .join(' ');
-                        const explicitLabel = id
-                            ? Array.from(document.querySelectorAll(`label[for="${id.replace(/"/g, '\\"')}"]`))
+                        let explicitLabel = '';
+                        if (field.labels && field.labels.length > 0) {
+                            explicitLabel = Array.from(field.labels)
                                 .map(label => normalizeText(label.textContent || label.innerText || ''))
                                 .filter(Boolean)
-                                .join(' ')
-                            : '';
+                                .join(' ');
+                        } else if (id && typeof CSS !== 'undefined' && CSS.escape) {
+                            try {
+                                explicitLabel = Array.from(document.querySelectorAll(`label[for="${CSS.escape(id)}"]`))
+                                    .map(label => normalizeText(label.textContent || label.innerText || ''))
+                                    .filter(Boolean)
+                                    .join(' ');
+                            } catch (e) {
+                                explicitLabel = '';
+                            }
+                        }
                         const implicitLabel = field.closest('label')
                             ? normalizeText(field.closest('label').textContent || field.closest('label').innerText || '')
                             : '';
@@ -308,7 +334,12 @@ class Auditor:
                     meta_description: metaDescription ? normalizeText(metaDescription.getAttribute('content') || '') : ''
                 };
             }"""
-        )
+            )
+            insights = raw_insights if isinstance(raw_insights, dict) else {}
+        except Exception as exc:
+            logger.warning("Error collecting page insights from %s: %s", url, exc)
+            insights = {}
+
         insights["url"] = url
         insights["template"] = self._normalize_template(url)
         insights["page_type"] = self._classify_page(url, insights)
@@ -385,25 +416,43 @@ class Auditor:
         passed: List[Dict[str, Any]] = []
         manual_reviews: List[Dict[str, Any]] = []
         page_insights = self._collect_page_insights(page, url)
+        rule_outcomes = []
 
         for rule in self.wcag_rules:
             try:
                 meta = rule.metadata
                 if meta.id in {"contrast-minimum", "focus-not-obscured"}:
-                    rule_findings = rule.evaluate(page, cap=self.max_findings_per_rule)
+                    rule_findings = rule.evaluate(page, cap=None)
                 else:
                     rule_findings = rule.evaluate(page)
-                total_findings = len(rule_findings)
-                if total_findings > self.max_findings_per_rule:
-                    rule_findings = rule_findings[:self.max_findings_per_rule]
-                    for finding in rule_findings:
-                        finding["truncated"] = True
-                        finding["total"] = total_findings
+
                 if rule_findings:
-                    for finding in rule_findings:
+                    v_findings = [f for f in rule_findings if f.get("finding_type", "violation") != "needs_review"]
+                    r_findings = [f for f in rule_findings if f.get("finding_type", "violation") == "needs_review"]
+
+                    total_v = len(v_findings)
+                    total_r = len(r_findings)
+                    rule_outcomes.append({
+                        "rule": meta.id, "page_url": url, "status": "evaluated",
+                        "impact": meta.impact, "violations": total_v, "manual_reviews": total_r,
+                        "truncated": max(total_v, total_r) > self.max_findings_per_rule,
+                    })
+
+                    if total_v > self.max_findings_per_rule:
+                        v_findings = v_findings[:self.max_findings_per_rule]
+                        for f in v_findings:
+                            f["truncated"] = True
+                            f["total"] = total_v
+
+                    if total_r > self.max_findings_per_rule:
+                        r_findings = r_findings[:self.max_findings_per_rule]
+                        for f in r_findings:
+                            f["truncated"] = True
+                            f["total"] = total_r
+
+                    for finding in v_findings + r_findings:
                         finding_type = finding.get("finding_type", "violation")
 
-                        # Extract locator/selector if present and resolve details
                         locator = finding.pop("locator", None)
                         selector = finding.get("selector", None)
 
@@ -423,13 +472,25 @@ class Auditor:
                             except Exception:
                                 pass
 
-                        # Merge element details, prioritizing existing fields in finding
                         for k, v in element_details.items():
                             if k not in finding or (k == "element" and finding[k] == "Unknown"):
                                 finding[k] = v
 
                         title = page.title()
+                        template = page_insights.get("template", "/")
+                        selector_str = finding.get("selector") or "unknown"
+                        element_str = str(finding.get("element", ""))[:80]
+
+                        fp_key = f"{meta.id}:{template}:{selector_str}"
+                        fingerprint = hashlib.sha256(fp_key.encode("utf-8")).hexdigest()
+
+                        curr_count = len(violations) + len(manual_reviews) + 1
+                        occ_key = f"{url}:{meta.id}:{selector_str}:{element_str}:{curr_count}"
+                        finding_id = f"finding-{hashlib.sha256(occ_key.encode('utf-8')).hexdigest()[:12]}"
+
                         enriched = {
+                            "finding_id": finding_id,
+                            "fingerprint": fingerprint,
                             "rule": meta.id,
                             "wcag": meta.wcag_criterion,
                             "level": meta.level,
@@ -437,7 +498,7 @@ class Auditor:
                             "description": meta.description,
                             "page_url": url,
                             "page_title": title if title else "No title",
-                            "page_template": page_insights.get("template", "/"),
+                            "page_template": template,
                             **finding,
                         }
                         if "remediation_code" not in enriched:
@@ -450,20 +511,39 @@ class Auditor:
                         else:
                             violations.append(enriched)
                 else:
+                    applicability = getattr(meta, "applicability", "page")
+                    is_applicable = True
+                    if applicability in {"video", "media"} and page_insights.get("video_count", 0) == 0:
+                        is_applicable = False
+                    elif applicability == "form" and page_insights.get("form_count", 0) == 0:
+                        is_applicable = False
+
+                    rule_outcomes.append({
+                        "rule": meta.id, "page_url": url,
+                        "status": "passed" if is_applicable else "not_applicable",
+                        "violations": 0, "manual_reviews": 0, "truncated": False,
+                    })
                     passed.append(
                         {
                             "rule": meta.id,
                             "wcag": meta.wcag_criterion,
                             "level": meta.level,
                             "description": meta.description,
+                            "status": "passed" if is_applicable else "not_applicable",
+                            "applicable": is_applicable,
+                            "page_url": url,
+                            "page_title": page.title(),
                         }
                     )
             except Exception as exc:
                 logger.error("Rule %s failed on %s: %s", rule.metadata.id, url, exc)
+                rule_outcomes.append({"rule": rule.metadata.id, "page_url": url, "status": "failed"})
                 warnings.append(
                     {
                         "rule": rule.metadata.id,
                         "message": f"Rule evaluation crashed: {exc}",
+                        "status": "failed",
+                        "page_url": url,
                     }
                 )
 
@@ -477,10 +557,14 @@ class Auditor:
             page_title=title if title else "No title",
             timestamp=time.strftime("%Y-%m-%d %H:%M:%S"),
             page_insights=page_insights,
+            rule_outcomes=rule_outcomes,
         )
 
     def _should_visit(self, url: str) -> bool:
         """Check if a URL should be visited based on include/exclude patterns and robots.txt."""
+        parsed = urlparse(url)
+        if parsed.scheme not in {"http", "https"} or parsed.netloc != self.base_domain:
+            return False
         if self.include_regexes:
             if not any(rx.search(url) for rx in self.include_regexes):
                 return False
@@ -505,9 +589,12 @@ class Auditor:
         # Load robots.txt if requested
         if self.respect_robots and self.robots_parser:
             try:
-                self.robots_parser.set_url(self.robots_url)
-                self.robots_parser.read()
-                self.robots_loaded = True
+                import urllib.request
+                req = urllib.request.Request(self.robots_url, headers={"User-Agent": self.user_agent})
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    content = resp.read().decode("utf-8", errors="replace")
+                    self.robots_parser.parse(content.splitlines())
+                    self.robots_loaded = True
             except Exception as exc:
                 self.robots_loaded = False
                 logger.warning("Could not read robots.txt from %s: %s", self.robots_url, exc)
@@ -516,12 +603,22 @@ class Auditor:
         self.results: List[AuditResult] = []
         self.sampled_templates = set()
 
-        urls_to_visit = [(self.base_url, 0)]
-        queued_urls = {self.base_url}
+        if not self._should_visit(self.base_url):
+            logger.warning("Base URL %s is excluded by crawl scope policy", self.base_url)
+            urls_to_visit = []
+            queued_urls = set()
+        else:
+            urls_to_visit = [(self.base_url, 0)]
+            queued_urls = {self.base_url}
+
+        pages_attempted = 0
+        pages_completed = 0
+        pages_failed = 0
         pages_audited = 0
         all_violations: List[Dict[str, Any]] = []
         all_warnings: List[Dict[str, Any]] = []
         all_passed: List[Dict[str, Any]] = []
+        all_rule_outcomes: List[Dict[str, Any]] = []
         all_manual_reviews: List[Dict[str, Any]] = []
         violation_types: Dict[str, int] = {}
         manual_review_types: Dict[str, int] = {}
@@ -538,29 +635,43 @@ class Auditor:
                 page = context.new_page()
 
                 try:
-                    while urls_to_visit and pages_audited < self.max_pages:
+                    while urls_to_visit and pages_completed < self.max_pages:
                         current_url, depth = urls_to_visit.pop(0)
                         queued_urls.discard(current_url)
 
                         if current_url in self.visited_urls:
                             continue
 
+                        if not self._should_visit(current_url):
+                            continue
+
                         # Polite delay between page requests
-                        if pages_audited > 0 and self.delay > 0:
+                        if pages_completed > 0 and self.delay > 0:
                             logger.info("Sleeping for %s ms before fetching %s", self.delay, current_url)
                             time.sleep(self.delay / 1000.0)
 
                         self.visited_urls.add(current_url)
-                        logger.info("Attempting page %s: %s", pages_audited + 1, current_url)
+                        pages_attempted += 1
+                        logger.info("Attempting page %s: %s", pages_attempted, current_url)
 
                         try:
-                            page.goto(current_url, timeout=self.timeout * 1000, wait_until="load")
-                            pages_audited += 1
-                            result = self._check_page(page, current_url)
+                            response = page.goto(current_url, timeout=self.timeout * 1000, wait_until="load")
+                            if response and response.status >= 400:
+                                raise RuntimeError(f"HTTP {response.status} {response.status_text}")
+
+                            final_url = getattr(page, "url", None) or current_url
+                            if not self._should_visit(final_url):
+                                raise RuntimeError(f"Redirect destination is outside crawl scope: {final_url}")
+                            result = self._check_page(page, final_url)
+                            self.visited_urls.add(final_url)
                             self.results.append(result)
                             page_insights.append(result.page_insights)
                             self.sampled_templates.add(result.page_insights["template"])
 
+                            pages_completed += 1
+                            pages_audited += 1
+
+                            all_rule_outcomes.extend(result.rule_outcomes)
                             all_violations.extend(result.violations)
                             all_warnings.extend(result.warnings)
                             all_passed.extend(result.passed)
@@ -578,7 +689,8 @@ class Auditor:
 
                             pages.append(
                                 {
-                                    "url": current_url,
+                                    "url": final_url,
+                                    "requested_url": current_url,
                                     "title": result.page_title,
                                     "template": result.page_insights["template"],
                                     "page_type": result.page_insights["page_type"],
@@ -590,7 +702,7 @@ class Auditor:
                             )
 
                             if depth < self.max_depth:
-                                new_links = sorted(self._extract_links(page, current_url))
+                                new_links = sorted(self._extract_links(page, final_url))
                                 filtered_links = [
                                     link
                                     for link in new_links
@@ -606,6 +718,7 @@ class Auditor:
                                     queued_urls.add(link)
 
                         except Exception as exc:
+                            pages_failed += 1
                             logger.error("Error fetching %s: %s", current_url, exc)
                             all_warnings.append(
                                 {
@@ -660,8 +773,24 @@ class Auditor:
             ],
         }
 
+        execution_status = "completed"
+        if any(w.get("rule") == "execution-failure" for w in all_warnings) or (pages_attempted > 0 and pages_completed == 0):
+            execution_status = "failed"
+        elif pages_failed > 0 or any(w.get("status") == "failed" for w in all_warnings):
+            execution_status = "partial"
+        elif pages_attempted == 0:
+            execution_status = "failed"
+
         return {
             "base_url": self.base_url,
+            "execution_status": execution_status,
+            "evidence_complete": not any(o.get("truncated") for o in all_rule_outcomes),
+            "rule_outcomes": all_rule_outcomes,
+            "total_detected_violations": sum(o.get("violations", 0) for o in all_rule_outcomes) + len(site_findings["violations"]),
+            "total_detected_manual_reviews": sum(o.get("manual_reviews", 0) for o in all_rule_outcomes) + len(site_findings["manual_reviews"]),
+            "pages_attempted": pages_attempted,
+            "pages_completed": pages_completed,
+            "pages_failed": pages_failed,
             "pages_audited": pages_audited,
             "total_violations": len(all_violations),
             "total_manual_reviews": len(all_manual_reviews),

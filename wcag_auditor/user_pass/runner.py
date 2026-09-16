@@ -237,6 +237,7 @@ class UserPassRunner:
         priority_actions, quick_wins, scorecard, and status.
         """
         payload = self._build_executive_payload(results)
+        user_pass_data = results.get("user_pass") or {}
         try:
             response = self.client.complete_json(
                 model=self.config.models[EXECUTIVE_AGENT.agent_id],
@@ -253,6 +254,8 @@ class UserPassRunner:
                 "risk_assessment": "unknown",
                 "priority_actions": [],
                 "quick_wins": [],
+                "synthetic_reviewer_insights": user_pass_data.get("themes", []),
+                "rewrite_suggestions": user_pass_data.get("rewrite_suggestions", []),
             }
 
         return {
@@ -263,6 +266,8 @@ class UserPassRunner:
             "risk_assessment": str(response.get("risk_assessment", "unknown")),
             "priority_actions": response.get("priority_actions", []),
             "quick_wins": response.get("quick_wins", []),
+            "synthetic_reviewer_insights": user_pass_data.get("themes", []),
+            "rewrite_suggestions": user_pass_data.get("rewrite_suggestions", []),
         }
 
     def _build_executive_payload(self, results: Dict[str, Any]) -> Dict[str, Any]:

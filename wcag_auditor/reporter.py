@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any, Dict, List
 
 from wcag_auditor import __version__
+from wcag_auditor.report_model import normalize_report, incomplete_reason
 
 WCAG_22_AA_CRITERIA = {
     # 1. Perceivable
@@ -79,7 +80,7 @@ class Reporter:
     """Generate reports from audit results."""
 
     def __init__(self, results: Dict[str, Any]):
-        self.results = results
+        self.results = normalize_report(results)
 
     def generate(self, format: str) -> str:
         """Generate report in specified format."""
@@ -103,6 +104,9 @@ class Reporter:
             "total_manual_reviews": self.results.get("total_manual_reviews", 0),
             "total_warnings": self.results.get("total_warnings", 0),
             "total_passed": self.results.get("total_passed", 0),
+            "total_not_applicable": self.results.get("total_not_applicable", 0),
+            "execution_status": self.results.get("execution_status", "unknown"),
+            "evidence_complete": self.results.get("evidence_complete"),
         }
 
     def _render_markdown_findings(self, findings: List[Dict[str, Any]], heading: str) -> str:
@@ -135,7 +139,14 @@ class Reporter:
 
             # Check if any instance was truncated, and display a note
             is_truncated = any(inst.get("truncated") for inst in instances)
-            total_matched = max(inst.get("total", len(instances)) for inst in instances) if is_truncated else len(instances)
+            page_totals = {}
+            for inst in instances:
+                p_url = inst.get("page_url", "")
+                if inst.get("truncated") and "total" in inst:
+                    page_totals[p_url] = max(page_totals.get(p_url, 0), inst["total"])
+                elif p_url not in page_totals:
+                    page_totals[p_url] = len([i for i in instances if i.get("page_url") == p_url])
+            total_matched = sum(page_totals.values()) if is_truncated else len(instances)
             truncation_suffix = f" (showing {len(instances)} of {total_matched})" if is_truncated else ""
 
             block = [
@@ -466,8 +477,11 @@ class Reporter:
 
     def _generate_json(self) -> str:
         report_data = {
+            **self.results,
+            "schema_version": 1,
             "metadata": {
                 "generated_at": datetime.now().isoformat(),
+                **self.results.get("metadata", {}),
                 "tool": "WCAG Auditor",
                 "version": __version__,
             },
@@ -529,6 +543,8 @@ class Reporter:
         <p><strong>Pages Audited:</strong> {summary.get('pages_audited', 0)}</p>
         <p><strong>Total Violations:</strong> {summary.get('total_violations', 0)}</p>
         <p><strong>Needs Manual Review:</strong> {summary.get('total_manual_reviews', 0)}</p>
+        <p><strong>Execution:</strong> {_esc(summary.get('execution_status', 'unknown'))}</p>
+        <p><strong>Evidence:</strong> {_esc(incomplete_reason(self.results) or 'No recorded execution or truncation gaps')}</p>
         <p><strong>Total Warnings:</strong> {summary.get('total_warnings', 0)}</p>
         <p><strong>Total Passed:</strong> {summary.get('total_passed', 0)}</p>
         <p><strong>Generated:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
@@ -662,6 +678,8 @@ class Reporter:
 - **Pages Audited:** {summary.get('pages_audited', 0)}
 - **Total Violations:** {summary.get('total_violations', 0)}
 - **Needs Manual Review:** {summary.get('total_manual_reviews', 0)}
+- **Execution:** {summary.get('execution_status', 'unknown')}
+- **Evidence:** {incomplete_reason(self.results) or 'No recorded execution or truncation gaps'}
 - **Total Warnings:** {summary.get('total_warnings', 0)}
 - **Total Passed:** {summary.get('total_passed', 0)}
 - **Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
@@ -714,6 +732,8 @@ URL: {summary.get('base_url', 'Unknown')}
 Pages Audited: {summary.get('pages_audited', 0)}
 Total Violations: {summary.get('total_violations', 0)}
 Needs Manual Review: {summary.get('total_manual_reviews', 0)}
+Execution: {summary.get('execution_status', 'unknown')}
+Evidence: {incomplete_reason(self.results) or 'No recorded execution or truncation gaps'}
 Total Warnings: {summary.get('total_warnings', 0)}
 Total Passed: {summary.get('total_passed', 0)}
 Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
@@ -778,11 +798,14 @@ This report covers the degree of conformance for the following accessibility sta
 | Criteria | Conformance Level | Remarks and Explanations |
 | --- | --- | --- |
 """
+        known_issues = self.results.get("known_issues", [])
         # Sort criteria by numerical parts
         for wcag, info in sorted(WCAG_22_AA_CRITERIA.items(), key=lambda x: [int(c) for c in x[0].split('.')]):
             # Get findings for this criterion
             crit_violations = [f for f in violations if f.get("wcag") == wcag]
+            crit_known = [f for f in known_issues if f.get("wcag") == wcag and f.get("finding_type") != "needs_review"]
             crit_reviews = [f for f in manual_reviews if f.get("wcag") == wcag]
+            crit_reviews += [f for f in known_issues if f.get("wcag") == wcag and f.get("finding_type") == "needs_review"]
 
             # Find rules covering this
             matching_rules = [r for r in rules if r.metadata.wcag_criterion == wcag]
@@ -790,7 +813,7 @@ This report covers the degree of conformance for the following accessibility sta
             successful_rule_ids = {
                 finding.get("rule")
                 for finding in passed
-                if finding.get("rule") in matching_rule_ids
+                if finding.get("rule") in matching_rule_ids and finding.get("status") != "not_applicable"
             }
             crashed_rule_ids = {
                 warning.get("rule")
@@ -798,15 +821,17 @@ This report covers the degree of conformance for the following accessibility sta
                 if warning.get("rule") in matching_rule_ids
             }
 
-            if crit_violations:
-                messages = list(dict.fromkeys(f.get("message", "") for f in crit_violations))
-                pages = list(dict.fromkeys(f.get("page_url", "general") for f in crit_violations))
+            all_crit_issues = crit_violations + crit_known
+            if all_crit_issues:
+                messages = list(dict.fromkeys(f.get("message", "") for f in all_crit_issues))
+                pages = list(dict.fromkeys(f.get("page_url", "general") for f in all_crit_issues))
                 pages_str = ", ".join(pages)
-                report += f"| {wcag} {info['name']} (Level {info['level']}) | Partially Supports | Issues found: {'; '.join(messages)} (on {pages_str}). |\n"
+                known_note = " (includes baseline-suppressed issues)" if (crit_known and not crit_violations) else ""
+                report += f"| {wcag} {info['name']} (Level {info['level']}) | Partially Supports | Issues found{known_note}: {'; '.join(messages)} (on {pages_str}). |\n"
             elif crit_reviews:
                 messages = list(dict.fromkeys(f.get("message", "") for f in crit_reviews))
                 report += f"| {wcag} {info['name']} (Level {info['level']}) | Not Evaluated | Requires manual review. Findings needing evaluation: {'; '.join(messages)}. |\n"
-            elif successful_rule_ids and not crashed_rule_ids:
+            elif successful_rule_ids and not crashed_rule_ids and not incomplete_reason(self.results):
                 report += f"| {wcag} {info['name']} (Level {info['level']}) | Supports | Supports (automated checks only). No violations detected. |\n"
             elif matching_rules:
                 report += f"| {wcag} {info['name']} (Level {info['level']}) | Not Evaluated | No successful automated check was recorded. |\n"
