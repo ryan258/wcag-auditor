@@ -209,3 +209,88 @@ class TestCLI:
         assert result.exit_code == 0
         assert "Pages audited: 5" in result.output
         assert "Total violations: 10" in result.output
+
+    def test_render_command(self, tmp_path):
+        """Test render command produces requested format from audit JSON."""
+        import json
+        audit_file = tmp_path / "audit.json"
+        audit_file.write_text(
+            json.dumps({
+                "base_url": "https://example.com",
+                "pages_audited": 1,
+                "total_violations": 0,
+                "total_manual_reviews": 0,
+                "total_warnings": 0,
+                "total_passed": 1,
+                "violations": [],
+                "manual_reviews": [],
+                "warnings": [],
+                "passed": [{"rule": "missing-lang", "wcag": "3.1.1", "level": "A", "description": "Lang attribute"}],
+                "pages": []
+            }),
+            encoding="utf-8"
+        )
+        out_vpat = tmp_path / "vpat.md"
+        result = self.runner.invoke(cli, ['render', str(audit_file), '--format', 'vpat', '-o', str(out_vpat)])
+        assert result.exit_code == 0
+        assert out_vpat.exists()
+        assert "Accessibility Conformance Report" in out_vpat.read_text(encoding="utf-8")
+
+    @patch('wcag_auditor.cli.Auditor')
+    def test_audit_execution_failure_exits_with_code_2(self, mock_auditor_class):
+        """When execution_status == 'failed', audit must exit with code 2."""
+        mock_auditor = MagicMock()
+        mock_auditor.audit.return_value = {
+            "base_url": "https://example.com",
+            "execution_status": "failed",
+            "pages_attempted": 1,
+            "pages_completed": 0,
+            "pages_failed": 1,
+            "warnings": [{"rule": "execution-failure", "message": "Failed to load page"}],
+            "violations": [],
+            "manual_reviews": [],
+            "passed": [],
+            "pages": []
+        }
+        mock_auditor_class.return_value = mock_auditor
+
+        result = self.runner.invoke(cli, ['audit', 'https://example.com'])
+        assert result.exit_code == 2
+
+    def test_review_merge_na_verdict(self, tmp_path):
+        """Review merge with n-a verdict retains adjudication in not_applicable."""
+        import json, csv
+        audit_file = tmp_path / "audit.json"
+        audit_file.write_text(
+            json.dumps({
+                "base_url": "https://example.com",
+                "manual_reviews": [{
+                    "finding_id": "finding-test-1",
+                    "rule": "focus-not-obscured",
+                    "wcag": "2.4.11",
+                    "level": "AA",
+                    "impact": "serious",
+                    "element": "<a>",
+                    "page_url": "https://example.com/test",
+                }],
+                "violations": [],
+                "passed": [],
+            }),
+            encoding="utf-8"
+        )
+        csv_file = tmp_path / "checklist.csv"
+        with open(csv_file, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["finding_id", "page", "wcag", "element", "evidence", "verdict (pass/fail/n-a)", "reviewer", "notes"])
+            writer.writerow(["finding-test-1", "https://example.com/test", "2.4.11", "<a>", "", "n-a", "Auditor Alice", "Component is hidden on mobile"])
+
+        merged_file = tmp_path / "merged.json"
+        result = self.runner.invoke(cli, ['review', 'merge', str(audit_file), str(csv_file), '-o', str(merged_file)])
+        assert result.exit_code == 0
+
+        merged_data = json.loads(merged_file.read_text(encoding="utf-8"))
+        assert len(merged_data["manual_reviews"]) == 0
+        assert len(merged_data["violations"]) == 0
+        assert len(merged_data["not_applicable"]) == 1
+        assert merged_data["not_applicable"][0]["verdict"] == "n-a"
+        assert merged_data["not_applicable"][0]["reviewer"] == "Auditor Alice"
