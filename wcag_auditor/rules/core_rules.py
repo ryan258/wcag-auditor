@@ -60,9 +60,17 @@ class MissingLabelsRule(AbstractRule):
             
             # Check implicit and explicit labels via JS
             has_label = loc.evaluate("""el => {
-                if (el.labels && el.labels.length > 0) return true;
-                if (el.hasAttribute('aria-label')) return true;
-                if (el.hasAttribute('aria-labelledby')) return true;
+                if (el.labels && Array.from(el.labels).some(l => (l.textContent || l.innerText || '').trim().length > 0)) return true;
+                if (el.hasAttribute('aria-label') && el.getAttribute('aria-label').trim().length > 0) return true;
+                if (el.hasAttribute('aria-labelledby')) {
+                    const ids = el.getAttribute('aria-labelledby').trim().split(/\\s+/);
+                    const hasValidRef = ids.some(id => {
+                        const target = document.getElementById(id);
+                        return target && (target.textContent || target.innerText || '').trim().length > 0;
+                    });
+                    if (hasValidRef) return true;
+                }
+                if (el.hasAttribute('title') && el.getAttribute('title').trim().length > 0) return true;
                 return false;
             }""")
             
@@ -161,9 +169,20 @@ class EmptyButtonsRule(AbstractRule):
             has_discernible_text = loc.evaluate("""el => {
                 if (el.textContent.trim().length > 0) return true;
                 if (el.hasAttribute('aria-label') && el.getAttribute('aria-label').trim().length > 0) return true;
-                if (el.hasAttribute('aria-labelledby')) return true;
+                if (el.hasAttribute('aria-labelledby')) {
+                    const ids = el.getAttribute('aria-labelledby').trim().split(/\\s+/);
+                    const hasValidRef = ids.some(id => {
+                        const target = document.getElementById(id);
+                        return target && (target.textContent || target.innerText || '').trim().length > 0;
+                    });
+                    if (hasValidRef) return true;
+                }
                 if (el.hasAttribute('title') && el.getAttribute('title').trim().length > 0) return true;
-                if (el.hasAttribute('value') && el.getAttribute('value').trim().length > 0) return true;
+                const img = el.querySelector('img[alt], svg[aria-label]');
+                if (img) {
+                    if (img.hasAttribute('alt') && img.getAttribute('alt').trim().length > 0) return true;
+                    if (img.hasAttribute('aria-label') && img.getAttribute('aria-label').trim().length > 0) return true;
+                }
                 return false;
             }""")
             
@@ -172,7 +191,7 @@ class EmptyButtonsRule(AbstractRule):
                 violations.append({
                     "element": html_snippet[:100] + "..." if len(html_snippet) > 100 else html_snippet,
                     "message": "Button has no discernible text",
-                    "suggestion": "Add text content, aria-label, or value attribute",
+                    "suggestion": "Add text content, aria-label, or title attribute",
                     "locator": loc
                 })
         return violations

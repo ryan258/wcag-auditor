@@ -98,7 +98,6 @@ ROLE_REQUIRED_ATTRIBUTES = {
     "menuitemcheckbox": {"aria-checked"},
     "menuitemradio": {"aria-checked"},
     "option": {"aria-selected"},
-    "progressbar": {"aria-valuenow"},
     "radio": {"aria-checked"},
     "scrollbar": {"aria-controls", "aria-valuemin", "aria-valuemax", "aria-valuenow"},
     "slider": {"aria-valuemin", "aria-valuemax", "aria-valuenow"},

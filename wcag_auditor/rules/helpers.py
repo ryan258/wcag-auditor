@@ -7,7 +7,7 @@ from playwright.sync_api import Locator, Page
 
 FOCUSABLE_SELECTOR = (
     "a[href], button, input:not([type='hidden']), select, textarea, summary, "
-    "iframe, [tabindex]:not([tabindex='-1'])"
+    "iframe, [tabindex]"
 )
 
 
@@ -563,100 +563,130 @@ def collect_focus_indicator_findings(
     findings: List[Dict[str, Any]] = []
     locators = page.locator(FOCUSABLE_SELECTOR).all()
 
-    for loc in locators:
-        is_visible = loc.evaluate("""el => {
-                const rect = el.getBoundingClientRect();
-                const style = window.getComputedStyle(el);
-                return (
-                    rect.width > 0 &&
-                    rect.height > 0 &&
-                    style.display !== 'none' &&
-                    style.visibility !== 'hidden'
-                );
-            }""")
-        if not is_visible:
-            continue
+    original_state = page.evaluate_handle("""() => ({
+        focus: document.activeElement, x: window.scrollX, y: window.scrollY
+    })""")
+    try:
+        for loc in locators:
+            is_visible = loc.evaluate("""el => {
+                    const rect = el.getBoundingClientRect();
+                    const style = window.getComputedStyle(el);
+                    return (
+                        rect.width > 0 &&
+                        rect.height > 0 &&
+                        style.display !== 'none' &&
+                        style.visibility !== 'hidden'
+                    );
+                }""")
+            if not is_visible:
+                continue
 
-        page.evaluate("document.activeElement?.blur()")
-        before_style = loc.evaluate("""el => {
-                const style = window.getComputedStyle(el);
-                return {
-                    outlineStyle: style.outlineStyle,
-                    outlineWidth: style.outlineWidth,
-                    boxShadow: style.boxShadow,
-                    backgroundColor: style.backgroundColor,
-                    borderTopColor: style.borderTopColor,
-                    borderRightColor: style.borderRightColor,
-                    borderBottomColor: style.borderBottomColor,
-                    borderLeftColor: style.borderLeftColor,
-                    borderTopWidth: style.borderTopWidth,
-                    borderRightWidth: style.borderRightWidth,
-                    borderBottomWidth: style.borderBottomWidth,
-                    borderLeftWidth: style.borderLeftWidth
-                };
-            }""")
-        focused_style = loc.evaluate("""el => {
-                el.focus({preventScroll: true, focusVisible: true});
-                const style = window.getComputedStyle(el);
-                return {
-                    outlineStyle: style.outlineStyle,
-                    outlineWidth: style.outlineWidth,
-                    boxShadow: style.boxShadow,
-                    backgroundColor: style.backgroundColor,
-                    borderTopColor: style.borderTopColor,
-                    borderRightColor: style.borderRightColor,
-                    borderBottomColor: style.borderBottomColor,
-                    borderLeftColor: style.borderLeftColor,
-                    borderTopWidth: style.borderTopWidth,
-                    borderRightWidth: style.borderRightWidth,
-                    borderBottomWidth: style.borderBottomWidth,
-                    borderLeftWidth: style.borderLeftWidth,
-                    focused: document.activeElement === el
-                };
-            }""")
+            cannot_focus = loc.evaluate("""el => {
+                    return (
+                        el.matches(':disabled') || Boolean(el.closest('[inert]'))
+                    );
+                }""")
+            if cannot_focus:
+                continue
 
-        has_outline = (
-            focused_style["outlineStyle"] != "none"
-            and focused_style["outlineWidth"] != "0px"
-        )
-        has_box_shadow = focused_style["boxShadow"] != "none"
-        has_background_change = (
-            focused_style["backgroundColor"] != before_style["backgroundColor"]
-        )
-        has_border_change = any(
-            focused_style[key] != before_style[key]
-            for key in [
-                "borderTopColor",
-                "borderRightColor",
-                "borderBottomColor",
-                "borderLeftColor",
-                "borderTopWidth",
-                "borderRightWidth",
-                "borderBottomWidth",
-                "borderLeftWidth",
-            ]
-        )
-        has_visible_indicator = focused_style["focused"] and (
-            has_outline or has_box_shadow or has_background_change or has_border_change
-        )
+            page.evaluate("() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }")
+            before_style = loc.evaluate("""el => {
+                    const style = window.getComputedStyle(el);
+                    return {
+                        outlineStyle: style.outlineStyle,
+                        outlineWidth: style.outlineWidth,
+                        boxShadow: style.boxShadow,
+                        backgroundColor: style.backgroundColor,
+                        borderTopColor: style.borderTopColor,
+                        borderRightColor: style.borderRightColor,
+                        borderBottomColor: style.borderBottomColor,
+                        borderLeftColor: style.borderLeftColor,
+                        borderTopWidth: style.borderTopWidth,
+                        borderRightWidth: style.borderRightWidth,
+                        borderBottomWidth: style.borderBottomWidth,
+                        borderLeftWidth: style.borderLeftWidth
+                    };
+                }""")
+            focused_style = loc.evaluate("""el => {
+                    el.focus({preventScroll: true, focusVisible: true});
+                    const style = window.getComputedStyle(el);
+                    return {
+                        outlineStyle: style.outlineStyle,
+                        outlineWidth: style.outlineWidth,
+                        boxShadow: style.boxShadow,
+                        backgroundColor: style.backgroundColor,
+                        borderTopColor: style.borderTopColor,
+                        borderRightColor: style.borderRightColor,
+                        borderBottomColor: style.borderBottomColor,
+                        borderLeftColor: style.borderLeftColor,
+                        borderTopWidth: style.borderTopWidth,
+                        borderRightWidth: style.borderRightWidth,
+                        borderBottomWidth: style.borderBottomWidth,
+                        borderLeftWidth: style.borderLeftWidth,
+                        focused: document.activeElement === el
+                    };
+                }""")
 
-        page.evaluate("document.activeElement?.blur()")
+            if not focused_style["focused"]:
+                continue
 
-        if not has_visible_indicator:
-            findings.append(
-                build_finding(
-                    element=locator_html(loc),
-                    message=message,
-                    suggestion=suggestion,
-                    remediation_code=(
-                        ":focus-visible {\n"
-                        "  outline: 3px solid #005fcc;\n"
-                        "  outline-offset: 2px;\n"
-                        "}"
-                    ),
-                )
+            has_outline = (
+                focused_style["outlineStyle"] != "none"
+                and focused_style["outlineWidth"] != "0px"
             )
-            if limit is not None and len(findings) >= limit:
-                break
+            has_box_shadow = (
+                focused_style["boxShadow"] != "none"
+                and focused_style["boxShadow"] != before_style["boxShadow"]
+            )
+            has_background_change = (
+                focused_style["backgroundColor"] != before_style["backgroundColor"]
+            )
+            has_border_change = any(
+                focused_style[key] != before_style[key]
+                for key in [
+                    "borderTopColor",
+                    "borderRightColor",
+                    "borderBottomColor",
+                    "borderLeftColor",
+                    "borderTopWidth",
+                    "borderRightWidth",
+                    "borderBottomWidth",
+                    "borderLeftWidth",
+                ]
+            )
+            has_visible_indicator = focused_style["focused"] and (
+                has_outline or has_box_shadow or has_background_change or has_border_change
+            )
+
+            page.evaluate("() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }")
+
+            if not has_visible_indicator:
+                findings.append(
+                    build_finding(
+                        element=locator_html(loc),
+                        message=message,
+                        suggestion=suggestion,
+                        remediation_code=(
+                            ":focus-visible {\n"
+                            "  outline: 3px solid #005fcc;\n"
+                            "  outline-offset: 2px;\n"
+                            "}"
+                        ),
+                    )
+                )
+                if limit is not None and len(findings) >= limit:
+                    break
+    finally:
+        try:
+            original_state.evaluate("""state => {
+                if (state.focus && state.focus.isConnected && state.focus !== document.body) {
+                    state.focus.focus({preventScroll: true});
+                } else {
+                    document.activeElement?.blur();
+                }
+                window.scrollTo(state.x, state.y);
+            }""")
+        finally:
+            original_state.dispose()
 
     return findings

@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List, Optional, Set
 
 from playwright.sync_api import Page
 
@@ -31,12 +31,18 @@ class KeyboardAccessibilityRule(AbstractRule):
             )
             tabindex = loc.get_attribute("tabindex")
 
-            if not has_key_handler and tabindex is None:
+            if not has_key_handler:
                 element = locator_html(loc)
+                msg = (
+                    "Custom interactive element lacks keyboard event handlers"
+                    if tabindex is not None
+                    else "Custom interactive element lacks keyboard event handlers and tabindex"
+                )
                 violations.append(
                     build_finding(
                         element=element,
-                        message="Custom interactive element lacks keyboard event handlers or tabindex",
+                        message=msg,
+                        finding_type="needs_review",
                         suggestion="Add tabindex='0' and keyboard handlers that mirror the click behavior.",
                         remediation_code=(
                             "<div tabindex=\"0\" onkeydown=\"if (event.key === 'Enter' || event.key === ' ') activate()\">"
@@ -57,13 +63,25 @@ class KeyboardAccessibilityRule(AbstractRule):
                         return ['button', 'link'].includes(role)
                             || window.getComputedStyle(el).cursor === 'pointer';
                     })
-                    .filter(el => !nativeInteractive(el) && !focusable(el))
+                    .filter(el => !nativeInteractive(el))
+                    .filter(el => {
+                        const isFocusable = focusable(el);
+                        const hasKey = el.hasAttribute('onkeydown') || el.hasAttribute('onkeyup') || el.hasAttribute('onkeypress');
+                        const hasClick = el.hasAttribute('onclick') || (el.getAttribute('role') || '').toLowerCase() === 'button';
+                        if (!isFocusable) return true;
+                        if (hasClick && !hasKey) return true;
+                        return false;
+                    })
                     .map(el => {
                         const html = el.outerHTML || `<${el.tagName.toLowerCase()}>`;
+                        const isFocusable = focusable(el);
                         return {
                             element: html.length > 140 ? `${html.slice(0, 140)}...` : html,
-                            message: 'Potential custom interactive element is not keyboard focusable',
-                            suggestion: 'Verify that the control is interactive; if it is, add tabindex="0" and keyboard handling that matches pointer behavior.',
+                            message: isFocusable
+                                ? 'Custom interactive element lacks keyboard activation handlers'
+                                : 'Potential custom interactive element is not keyboard focusable',
+                            suggestion: 'Use a native interactive element or add tabindex="0" and keyboard listeners.',
+                            remediation_code: '<button type="button">Accessible Action</button>',
                             finding_type: 'needs_review',
                         };
                     });
@@ -138,7 +156,7 @@ class EnoughTimeRule(AbstractRule):
         return page.evaluate(
             """({ language, pauseControls }) => {
                 const selectors = [
-                    'marquee', '[aria-live]', '[role="timer"]', '[data-carousel]', '[data-auto-rotate]',
+                    'marquee', '[role="timer"]', '[data-carousel]', '[data-auto-rotate]',
                     '.carousel', '.slider', '.ticker', '[autoplay]'
                 ].join(',');
                 const isSupportedLanguage = Boolean(pauseControls);
@@ -193,9 +211,22 @@ class NavigableRule(AbstractRule):
         violations = []
         has_skip_link = page.evaluate("""() => Array.from(document.links).some(link => {
                 const href = link.getAttribute('href') || '';
+                if (!href.startsWith('#') || href === '#') return false;
                 const text = (link.textContent || '').toLowerCase();
                 const label = (link.getAttribute('aria-label') || '').toLowerCase();
-                return href.startsWith('#') && (text.includes('skip') || label.includes('skip'));
+                const targetId = href.slice(1);
+                const target = document.getElementById(targetId);
+                const targetsMain = target && (
+                    target.tagName.toLowerCase() === 'main' ||
+                    target.getAttribute('role') === 'main' ||
+                    targetId.includes('main') ||
+                    targetId.includes('content')
+                );
+                const bypassPhrases = [
+                    'skip', 'saltar', 'aller', 'springe', 'passer', 'ir al', 'zum inhalt', 'pular', 'vai al'
+                ];
+                const hasBypassText = bypassPhrases.some(p => text.includes(p) || label.includes(p));
+                return targetsMain || hasBypassText;
             })""")
 
         if not has_skip_link:
@@ -318,7 +349,7 @@ class FocusNotObscuredRule(AbstractRule):
             coverage_type="needs-review-only",
         )
 
-    def evaluate(self, page: Page, cap: int = 10) -> List[Dict[str, Any]]:
+    def evaluate(self, page: Page, cap: Optional[int] = 10) -> List[Dict[str, Any]]:
         findings = page.evaluate("""() => {
                 const isVisible = el => {
                     const style = window.getComputedStyle(el);
@@ -384,6 +415,8 @@ class FocusNotObscuredRule(AbstractRule):
 
                 return results;
             }""")
+        if cap is None:
+            return findings
         total_matched = len(findings)
         sliced = findings[:cap]
         for f in sliced:
@@ -578,6 +611,19 @@ class TargetSizeRule(AbstractRule):
             "button, a[href], input[type='button'], input[type='submit']"
         ).all()
         for loc in locators:
+            is_inline_or_exempt = loc.evaluate("""el => {
+                const style = window.getComputedStyle(el);
+                const parent = el.parentElement;
+                if (style.display !== 'inline' || !parent) return false;
+                // Inline display alone does not make navigation or toolbar targets prose.
+                if (el.closest('nav, [role="navigation"], [role="toolbar"], [role="menu"]')) return false;
+                return Array.from(parent.childNodes).some(node =>
+                    node.nodeType === Node.TEXT_NODE && /[\\p{L}\\p{N}]/u.test(node.textContent || '')
+                );
+            }""")
+            if is_inline_or_exempt:
+                continue
+
             box = loc.bounding_box()
             if not box:
                 continue
@@ -585,6 +631,27 @@ class TargetSizeRule(AbstractRule):
             width = box["width"]
             height = box["height"]
             if width < 24 or height < 24:
+                has_spacing = loc.evaluate("""el => {
+                    const r = el.getBoundingClientRect();
+                    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+                    const targets = document.querySelectorAll(
+                        'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="link"]'
+                    );
+                    return !Array.from(targets).some(other => {
+                        if (other === el || el.contains(other) || other.contains(el)) return false;
+                        const b = other.getBoundingClientRect();
+                        const style = getComputedStyle(other);
+                        if (!b.width || !b.height || style.visibility === 'hidden') return false;
+                        if (b.width < 24 || b.height < 24) {
+                            return Math.hypot(x - b.left - b.width / 2, y - b.top - b.height / 2) < 24;
+                        }
+                        const dx = Math.max(b.left - x, 0, x - b.right);
+                        const dy = Math.max(b.top - y, 0, y - b.bottom);
+                        return Math.hypot(dx, dy) < 12;
+                    });
+                }""")
+                if has_spacing:
+                    continue
                 violations.append(
                     build_finding(
                         element=locator_html(loc),

@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from playwright.sync_api import Page
 
@@ -26,6 +26,15 @@ class ComplexAltTextRule(AbstractRule):
             role = loc.get_attribute("role")
 
             if role in {"presentation", "none"}:
+                continue
+
+            is_hidden = loc.evaluate("""el => {
+                return (
+                    el.getAttribute('aria-hidden') === 'true' ||
+                    Boolean(el.closest('[aria-hidden="true"]'))
+                );
+            }""")
+            if is_hidden:
                 continue
 
             has_alt = False
@@ -238,7 +247,7 @@ class ContrastMinimumRule(AbstractRule):
             coverage_type="partial-heuristic",
         )
 
-    def evaluate(self, page: Page, cap: int = 20) -> List[Dict[str, Any]]:
+    def evaluate(self, page: Page, cap: Optional[int] = 20) -> List[Dict[str, Any]]:
         findings = page.evaluate("""() => {
                 const selector = [
                     'p', 'span', 'a[href]', 'button', 'label', 'li', 'td', 'th',
@@ -542,6 +551,8 @@ class ContrastMinimumRule(AbstractRule):
 
                 return allFindings;
             }""")
+        if cap is None:
+            return findings
         total_matched = len(findings)
         sliced = findings[:cap]
         for f in sliced:
