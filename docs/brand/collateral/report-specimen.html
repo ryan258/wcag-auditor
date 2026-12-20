@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An illustrative Finding Relay report showing audit scope, a violation, and a manual review item.">
+  <title>Illustrative report | Finding Relay</title>
+  <link rel="icon" href="../assets/logos/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/brand.css">
+  <style>
+    .report-title {
+      padding-block: clamp(2.25rem, 6vw, 4.75rem);
+      background: var(--unverified-bg);
+      border-bottom: 1px solid var(--rule);
+    }
+    .report-title h1 { font-size: clamp(2.4rem, 5.7vw, 4.75rem); }
+    .report-title .domain { margin-block: 0.7rem 1.2rem; color: var(--teal); }
+    .report-scope, .report-findings, .report-review { padding-block: clamp(2.25rem, 5vw, 3.75rem); }
+    .scope-grid { align-items: start; }
+    .scope-grid h3 { margin-bottom: 0.85rem; }
+    .scope-grid ul { margin: 0; padding-left: 1.25rem; }
+    .finding-grid { align-items: start; }
+    .finding-card { padding: clamp(1rem, 3vw, 1.75rem); }
+    .finding-card h3 { margin-top: 0.8rem; }
+    .finding-card dl { margin-block: 1rem; }
+    .finding-card pre {
+      margin: 0;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      background: var(--paper);
+    }
+    .finding-action { border-top: 1px solid var(--rule); padding-top: 0.95rem; }
+    .finding-action strong { display: block; }
+    .review-grid { align-items: start; gap: clamp(1.5rem, 5vw, 4rem); }
+    @media (max-width: 50rem) {
+      .finding-grid, .review-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media print {
+      .report-title { background: var(--white); }
+      .report-title h1 { font-size: 2rem; }
+      .report-title, .report-scope, .report-findings, .report-review { padding-block: 0.9rem; }
+      .scope-grid, .finding-grid, .review-grid { grid-template-columns: minmax(0, 1fr); }
+      .command { color: var(--ink); background: var(--white); border: 1px solid var(--rule); }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../index.html" aria-label="Finding Relay brand guide">
+        <img src="../assets/logos/horizontal-standard.svg" alt="Finding Relay" width="273" height="48">
+      </a>
+      <nav class="navigation" aria-label="Report">
+        <a href="#scope">Scope</a>
+        <a href="#findings">Findings</a>
+        <a href="#review">Review workflow</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="report-title">
+      <div class="wrap">
+        <p class="kicker">Illustrative report</p>
+        <h1>Accessibility audit</h1>
+        <p class="domain mono">example.com</p>
+        <p class="measure">A proposed report design using fictional pages and findings. Generate a report with <code>--format html</code> to see the CLI’s current layout.</p>
+      </div>
+    </div>
+
+    <section class="section report-scope" id="scope" aria-labelledby="scope-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="scope-title">Audit scope</h2>
+          <p>This example shows three pages from a representative crawl. The available checks apply to selected WCAG 2.2 Level A and AA criteria and the page states reached during the run.</p>
+        </header>
+        <div class="grid-2 scope-grid">
+          <div class="card">
+            <h3>Crawl settings</h3>
+            <dl class="details-grid">
+              <dt>Seed URL</dt>
+              <dd><code>https://example.com</code></dd>
+              <dt>Browser</dt>
+              <dd>Chromium via Playwright</dd>
+              <dt>Depth limit</dt>
+              <dd>1</dd>
+              <dt>Page limit</dt>
+              <dd>5</dd>
+              <dt>Execution</dt>
+              <dd>Completed for this example</dd>
+              <dt>Evidence</dt>
+              <dd>Complete for the checks shown</dd>
+            </dl>
+          </div>
+          <div class="card">
+            <h3>Three pages in this example</h3>
+            <ul>
+              <li>Home <code>/</code></li>
+              <li>Contact <code>/contact</code></li>
+              <li>Help <code>/help</code></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section report-findings" id="findings" aria-labelledby="findings-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="findings-title">Findings</h2>
+          <p>Open the affected page, inspect the evidence, and record what you find when you test the proposed change.</p>
+        </header>
+        <div class="grid-2 finding-grid">
+          <article class="card finding-card" aria-labelledby="violation-title">
+            <span class="pill issue">
+              <img src="../assets/glyphs/issue.svg" alt="" width="20" height="20"> Violation
+            </span>
+            <h3 id="violation-title">Form input missing label</h3>
+            <dl class="details-grid">
+              <dt>Page</dt>
+              <dd><code>https://example.com/contact</code></dd>
+              <dt>Element</dt>
+              <dd><code>input#email</code></dd>
+              <dt>Criterion</dt>
+              <dd>3.3.2 Labels or Instructions · Level A</dd>
+              <dt>Rule</dt>
+              <dd><code>missing-labels</code></dd>
+              <dt>Impact</dt>
+              <dd>Serious</dd>
+            </dl>
+            <p><strong>Evidence.</strong> The email input lacks an associated label. A person navigating by form controls may hear the field type without its purpose.</p>
+            <p class="finding-action"><strong>Suggested change</strong> Add a visible label associated with the field.</p>
+            <pre><code>&lt;label for="email"&gt;Email address&lt;/label&gt;</code></pre>
+          </article>
+          <article class="card finding-card" aria-labelledby="manual-title">
+            <span class="pill review">
+              <img src="../assets/glyphs/manual-review.svg" alt="" width="20" height="20"> Needs Manual Review
+            </span>
+            <h3 id="manual-title">Sticky footer may obscure the Send button</h3>
+            <dl class="details-grid">
+              <dt>Page</dt>
+              <dd><code>https://example.com/contact</code></dd>
+              <dt>Element</dt>
+              <dd><code>button#send</code></dd>
+              <dt>Criterion</dt>
+              <dd>2.4.11 Focus Not Obscured (Minimum) · Level AA</dd>
+              <dt>Rule</dt>
+              <dd><code>focus-not-obscured</code></dd>
+              <dt>Verdict</dt>
+              <dd>Pending review</dd>
+            </dl>
+            <p><strong>Evidence.</strong> The focused button's measured bounds fall entirely inside the sticky footer's bounds.</p>
+            <p class="finding-action"><strong>What to verify</strong> Tab to the Send button with the footer present. Check whether the footer fully hides the focused button. Record the viewport, steps, and verdict.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section report-review" id="review" aria-labelledby="review-title">
+      <div class="wrap grid-2 review-grid">
+        <div>
+          <h2 id="review-title">Record the review</h2>
+          <p>Replace the example URL with a site you can test. When your saved audit contains flagged items, export a checklist and fill in the verdict, reviewer, and notes. Merge the checklist back into a new audit file.</p>
+          <p>Use the scope and coverage matrix to plan further assessment. <a href="../../coverage.md">Read the coverage matrix</a>.</p>
+        </div>
+        <div class="command">
+          <pre><code>./run.sh audit https://example.com --depth 1 --max-pages 5 --format json --output audit.json
+./run.sh review export audit.json --format csv --output review.csv
+# Fill in review.csv before merging
+./run.sh review merge audit.json review.csv --output reviewed.json
+./run.sh render reviewed.json --format html --output reviewed.html</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p class="small">Finding Relay · Report design specimen</p>
+      <nav class="navigation" aria-label="Brand resources">
+        <a href="../index.html">Brand guide</a>
+        <a href="landing.html">Landing page example</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

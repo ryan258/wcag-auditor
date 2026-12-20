@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Run browser-based accessibility checks from your terminal. See findings, flag what needs manual review, and save reports you can share.">
+  <title>Finding Relay | Open-source web accessibility auditing</title>
+  <link rel="icon" href="../assets/logos/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/brand.css">
+  <style>
+    .landing-hero {
+      grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+      gap: clamp(1.75rem, 4vw, 3.5rem);
+      padding-block: clamp(2.5rem, 6vw, 5rem);
+    }
+    .landing-hero .hero-copy { padding: 0; }
+    .landing-hero h1 { font-size: clamp(2.4rem, 5.2vw, 4.7rem); }
+    .landing-hero h1 span { display: block; }
+    .landing-hero .hero-art {
+      align-self: center;
+      height: auto;
+      min-height: 0;
+      max-height: none;
+      border-radius: var(--radius);
+    }
+    .landing-hero .button.primary {
+      background: var(--mint);
+      border-color: var(--mint);
+      color: var(--ink);
+    }
+    .landing-hero .button.primary:hover {
+      background: var(--paper);
+      border-color: var(--paper);
+    }
+    .text-action { display: inline-flex; align-items: center; min-height: var(--target); }
+    .workflow { gap: 1.5rem; }
+    .workflow h3 { margin-top: 0.7rem; }
+    .workflow p { max-width: 34ch; }
+    .workflow img { width: 1.75rem; }
+    .example, .quickstart { align-items: start; gap: clamp(1.5rem, 5vw, 4rem); }
+    .example { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+    .example-copy { align-self: center; }
+    .finding-card { padding: clamp(1rem, 3vw, 2rem); }
+    .finding-card h3 { margin-top: 0.8rem; }
+    .finding-card .fix { border-top: 1px solid var(--rule); padding-top: 0.9rem; }
+    .quickstart .command { margin: 0 0 0.9rem; }
+    @media (max-width: 56rem) {
+      .landing-hero { grid-template-columns: minmax(0, 1fr); }
+      .landing-hero .hero-art { max-width: 42rem; }
+      .example, .quickstart { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media print {
+      .landing-hero { display: block; }
+      .dark, .landing-hero .kicker, .command { color: var(--ink); background: var(--white); }
+      .dark a { color: var(--teal); }
+      .button.primary, .landing-hero .button.primary {
+        color: var(--ink);
+        background: var(--white);
+        border-color: var(--ink);
+      }
+      .landing-hero .hero-art { margin-top: 1rem; height: auto; max-width: 4in; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="../index.html" aria-label="Finding Relay brand guide">
+        <img src="../assets/logos/horizontal-standard.svg" alt="Finding Relay" width="273" height="48">
+      </a>
+      <nav class="navigation" aria-label="Landing page">
+        <a href="#workflow">Workflow</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="https://github.com/ryan258/wcag-auditor">GitHub repository</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="dark">
+      <section class="wrap hero landing-hero" aria-labelledby="title">
+        <div class="hero-copy">
+          <p class="kicker">Local, open-source web accessibility auditing</p>
+          <h1 id="title"><span>Find the issue.</span>
+            <span>See the evidence.</span></h1>
+          <p class="lead">Scan selected pages from your terminal. See what the tool observed, what to try next, and which findings need manual review.</p>
+          <div class="actions">
+            <a class="button primary" href="#quickstart">Run your first audit</a>
+            <a class="text-action" href="report-specimen.html">View the sample report</a>
+          </div>
+        </div>
+        <img class="hero-art" src="../assets/imagery/focus-frame.webp" alt="" width="1672" height="941">
+      </section>
+    </div>
+
+    <section class="section" id="workflow" aria-labelledby="workflow-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="workflow-title">From a URL to a review</h2>
+        </header>
+        <div class="grid-3 workflow">
+          <div class="rule-top">
+            <img src="../assets/glyphs/crawl.svg" alt="" width="28" height="28">
+            <h3>Choose pages to check</h3>
+            <p>Start with one URL or set crawl depth, a page limit, and scope for a browser-based audit.</p>
+          </div>
+          <div class="rule-top">
+            <img src="../assets/glyphs/evidence.svg" alt="" width="28" height="28">
+            <h3>Read what was observed</h3>
+            <p>See the page, mapped criterion, and suggested change. Look for element details when available.</p>
+          </div>
+          <div class="rule-top">
+            <img src="../assets/glyphs/manual-review.svg" alt="" width="28" height="28">
+            <h3>Record review decisions</h3>
+            <p>Export flagged items to a checklist, add your verdicts and notes, and merge them into the saved audit.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="example" aria-labelledby="example-title">
+      <div class="wrap grid-2 example">
+        <div class="example-copy">
+          <h2 id="example-title">See where to start</h2>
+          <p class="measure">A finding gives you a page to open and a change to try. The sample report shows an issue detected by an automated check alongside a follow-up for human review.</p>
+          <a class="text-action" href="report-specimen.html">Open the illustrative report</a>
+        </div>
+        <article class="card finding-card" aria-labelledby="example-finding-title">
+          <p class="kicker">Illustrative finding</p>
+          <span class="pill issue">
+            <img src="../assets/glyphs/issue.svg" alt="" width="20" height="20"> Violation
+          </span>
+          <h3 id="example-finding-title">Form input missing label</h3>
+          <dl class="details-grid">
+            <dt>Page</dt>
+            <dd><code>/contact</code></dd>
+            <dt>Element</dt>
+            <dd><code>input#email</code></dd>
+            <dt>Criterion</dt>
+            <dd>3.3.2 Labels or Instructions</dd>
+          </dl>
+          <p class="fix"><strong>Suggested change.</strong> Add a visible label and associate it with the email field.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="quickstart" aria-labelledby="quickstart-title">
+      <div class="wrap grid-2 quickstart">
+        <div>
+          <h2 id="quickstart-title">Run your first audit</h2>
+          <p>From a local checkout with <code>uv</code> installed, set up Chromium and run a small audit. Replace the example URL with a site you can test.</p>
+          <a class="button primary" href="https://github.com/ryan258/wcag-auditor">Get the source on GitHub</a>
+        </div>
+        <div>
+          <div class="command">
+            <pre><code>uv sync
+uv run playwright install chromium
+./run.sh audit https://example.com --depth 1 --max-pages 5 --format html --output audit.html</code></pre>
+          </div>
+          <p>Open <code>audit.html</code> to see the audit summary, findings, and items flagged for review.</p>
+          <p class="small muted">Checks cover selected Web Content Accessibility Guidelines (WCAG) 2.2 success criteria and page states. Use the results as evidence for broader human assessment. <a href="../../coverage.md">Read the coverage matrix</a>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p class="small">Finding Relay · MIT license</p>
+      <nav class="navigation" aria-label="Brand resources">
+        <a href="../index.html">Brand guide</a>
+        <a href="report-specimen.html">Illustrative report</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

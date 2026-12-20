@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Visual identity, product design references, market positioning, and launch assets for Finding Relay.">
+  <title>Brand kit | Finding Relay</title>
+  <link rel="icon" href="assets/logos/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/brand.css">
+  <style>
+    .hero-copy h1 { max-width: 9ch; }
+    .hero { min-height: 31rem; }
+    .kit-intro { padding-block: 2rem; border-bottom: 1px solid var(--rule); }
+    .kit-intro .grid-3 { gap: 1.5rem; }
+    .kit-intro p { margin-top: 0.5rem; }
+    .logo-panels figure { display: flex; flex-direction: column; }
+    .logo-frame { min-height: 11rem; display: grid; place-items: center; padding: 1.5rem; border: 1px solid var(--rule); border-radius: var(--radius); }
+    .logo-frame img { width: min(15rem, 100%); }
+    .logo-frame.mark img { width: 4.75rem; }
+    .swatches, .glyphs { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+    .swatches { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); margin-block: 1.25rem 2.25rem; }
+    .swatches li > div { display: flex; min-height: 5.75rem; flex-direction: column; justify-content: space-between; border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.7rem; font-weight: 700; }
+    .swatches li > span { display: block; margin-top: 0.35rem; font-size: 0.98rem; }
+    .swatches code { font-size: 0.8rem; }
+    .type-card > p { margin: 0.7rem 0 0; }
+    .type-display { font: 730 clamp(1.6rem, 3vw, 2.2rem)/1.15 var(--font-display); letter-spacing: -0.04em; }
+    .type-body { font: 400 1.25rem/1.4 var(--font-body); }
+    .type-code { font: 400 1.1rem/1.4 var(--font-code); }
+    .board img, .asset-preview img { width: 100%; border: 1px solid var(--rule); border-radius: var(--radius); }
+    .board figcaption h3 { margin-bottom: 0.35rem; }
+    .board figcaption p { margin-bottom: 0.6rem; }
+    .glyphs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); margin: 0.75rem 0 1.4rem; }
+    .glyphs a { display: flex; min-height: 3.25rem; align-items: center; gap: 0.5rem; padding: 0.5rem 0.65rem; background: var(--white); border: 1px solid var(--rule); border-radius: var(--radius); }
+    .glyphs img { flex: none; }
+    .asset-preview { align-self: start; }
+    .asset-preview h3 { margin-bottom: 0.55rem; }
+    .asset-preview img { aspect-ratio: 1.9; object-fit: contain; background: var(--ink); }
+    .reference-links { padding-left: 1.25rem; }
+    .reference-links li + li { margin-top: 0.55rem; }
+    .swot { margin-top: 1.5rem; }
+    .swot .card p { margin-top: 0.5rem; }
+    @media (max-width: 48rem) { .hero { min-height: 0; } }
+  </style>
+</head>
+<body>
+  <a href="#main" class="skip">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a href="index.html" class="brand"><img src="assets/logos/horizontal-standard.svg" alt="Finding Relay brand kit"></a>
+      <nav class="navigation" aria-label="Brand kit">
+        <a href="#visual-identity">Identity</a>
+        <a href="#mood-boards">Mood boards</a>
+        <a href="#glyph-library">Glyphs</a>
+        <a href="#campaign">Campaign</a>
+        <a href="#strategy">Strategy</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="hero dark">
+      <div class="hero-copy">
+        <span class="kicker">Finding Relay · Brand guidelines</span>
+        <h1>Evidence in focus.</h1>
+        <p class="lead">The identity and launch kit for a local, open-source accessibility auditing CLI.</p>
+        <div class="actions"><a href="#visual-identity">Explore the identity</a><a href="market-and-swot.md">Read the market analysis</a></div>
+      </div>
+      <img class="hero-art" src="assets/imagery/focus-frame.webp" alt="" width="1672" height="941">
+    </div>
+    <div class="kit-intro">
+      <div class="wrap grid-3">
+        <div><h2 class="small">Category</h2><p>Command-line accessibility auditing for websites.</p></div>
+        <div><h2 class="small">Primary audience</h2><p>Developers and QA in small web teams.</p></div>
+        <div><h2 class="small">Campaign headline</h2><p>Find the issue. See the evidence.</p></div>
+      </div>
+    </div>
+    <section id="visual-identity" class="section">
+      <div class="wrap">
+        <header class="section-head">
+          <h2>Visual identity</h2>
+          <p>Open focus corners frame an evidence line and marker. Use the full name on first contact and the mark on small surfaces where the name already appears.</p>
+        </header>
+        <div class="logo-panels grid-3">
+          <figure><div class="logo-frame"><img src="assets/logos/horizontal-standard.svg" alt="Dark Finding Relay wordmark and teal focus-frame mark"></div><figcaption><a href="assets/logos/horizontal-standard.svg">Standard lockup</a></figcaption></figure>
+          <figure><div class="logo-frame dark"><img src="assets/logos/horizontal-reverse.svg" alt="Light Finding Relay wordmark and mint focus-frame mark"></div><figcaption><a href="assets/logos/horizontal-reverse.svg">Reverse lockup</a></figcaption></figure>
+          <figure><div class="logo-frame mark" style="background:var(--mint)"><img src="assets/logos/mark-standard.svg" alt="Open focus corners around evidence lines and a dot"></div><figcaption><a href="assets/logos/mark-standard.svg">Standalone mark</a></figcaption></figure>
+        </div>
+        <p style="margin-top:1rem"><a href="identity.md">Logo variations, clear space, and usage</a></p>
+        <h3>Color palette</h3>
+        <ul class="swatches" role="list">
+          <li><div style="background:#142523;color:#F8F7F0"><span>Ink</span><code>#142523</code></div><span>Text and dark surfaces</span></li>
+          <li><div style="background:#F8F7F0;color:#142523"><span>Paper</span><code>#F8F7F0</code></div><span>Reading surface</span></li>
+          <li><div style="background:#FFFFFF;color:#142523"><span>White</span><code>#FFFFFF</code></div><span>Cards and report details</span></li>
+          <li><div style="background:#005C50;color:#FFFFFF"><span>Deep teal</span><code>#005C50</code></div><span>Links and actions</span></li>
+          <li><div style="background:#B8F0CE;color:#142523"><span>Mint</span><code>#B8F0CE</code></div><span>Accent on dark surfaces</span></li>
+          <li><div style="background:#4D605A;color:#FFFFFF"><span>Muted</span><code>#4D605A</code></div><span>Supporting text</span></li>
+          <li><div style="background:#5A36BE;color:#FFFFFF"><span>Focus violet</span><code>#5A36BE</code></div><span>Focus on light surfaces</span></li>
+        </ul>
+        <h3>Type system</h3>
+        <div class="grid-3" style="margin-top:0.75rem">
+          <div class="card type-card"><strong>Inter</strong><p class="type-display">Evidence first.</p><p class="small muted">Headlines and navigation</p></div>
+          <div class="card type-card"><strong>Atkinson Hyperlegible Next</strong><p class="type-body">Read the finding, then check the page.</p><p class="small muted">Body, labels, and instructions</p></div>
+          <div class="card type-card"><strong>IBM Plex Mono</strong><p class="type-code">WCAG 2.2 · 3.3.2</p><p class="small muted">Commands, IDs, and selectors</p></div>
+        </div>
+        <p style="margin-top:1rem"><a href="design-system.md">Digital design and report standards</a> · <a href="assets/tokens.css">CSS tokens</a> · <a href="assets/tokens.json">JSON tokens</a></p>
+      </div>
+    </section>
+    <section id="mood-boards" class="section">
+      <div class="wrap">
+        <header class="section-head">
+          <h2>Mood boards</h2>
+          <p>Use editorial studio photography with natural light, physical materials, and a single point of attention. Keep campaign copy in live text wherever the format allows.</p>
+        </header>
+        <div class="grid-2">
+          <figure class="board">
+            <img src="assets/imagery/evidence-in-focus.webp" width="1536" height="1024" loading="lazy" alt="A clear focus frame over a teal line and mint dot, alongside ivory paper, dark teal stock, and a small violet mark.">
+            <figcaption><h3>Evidence in Focus</h3><p>Primary direction. Warm stock, acetate, and a precise mark for launch imagery and report storytelling.</p><a href="assets/imagery/evidence-in-focus.webp">Open primary mood board</a></figcaption>
+          </figure>
+          <figure class="board">
+            <img src="assets/imagery/terminal-field-notes.webp" width="1536" height="1024" loading="lazy" alt="A dark keyboard, green status light, ruled stock, and an ivory tab on a developer workbench.">
+            <figcaption><h3>Terminal Field Notes</h3><p>Supporting exploration. Darker, tactile references for terminal tutorials and developer-facing editorial work.</p><a href="assets/imagery/terminal-field-notes.webp">Open supporting mood board</a></figcaption>
+          </figure>
+        </div>
+        <p style="margin-top:1rem"><a href="assets/imagery/focus-frame.webp">Open campaign photograph</a> · <a href="assets/imagery/BRIEFS.md">Image production briefs</a></p>
+      </div>
+    </section>
+    <section id="glyph-library" class="section">
+      <div class="wrap">
+        <header class="section-head">
+          <h2>Glyph library</h2>
+          <p>Use glyphs beside short labels for workflow and findings. Repeated icons next to visible labels are decorative.</p>
+        </header>
+        <h3>Workflow</h3>
+        <ul class="glyphs" role="list">
+          <li><a href="assets/glyphs/crawl.svg"><img src="assets/glyphs/crawl.svg" width="24" height="24" alt=""><span>crawl</span></a></li>
+          <li><a href="assets/glyphs/evidence.svg"><img src="assets/glyphs/evidence.svg" width="24" height="24" alt=""><span>evidence</span></a></li>
+          <li><a href="assets/glyphs/report.svg"><img src="assets/glyphs/report.svg" width="24" height="24" alt=""><span>report</span></a></li>
+          <li><a href="assets/glyphs/manual-review.svg"><img src="assets/glyphs/manual-review.svg" width="24" height="24" alt=""><span>manual review</span></a></li>
+          <li><a href="assets/glyphs/remediation.svg"><img src="assets/glyphs/remediation.svg" width="24" height="24" alt=""><span>remediation</span></a></li>
+        </ul>
+        <h3>WCAG principles</h3>
+        <ul class="glyphs" role="list">
+          <li><a href="assets/glyphs/perceivable.svg"><img src="assets/glyphs/perceivable.svg" width="24" height="24" alt=""><span>perceivable</span></a></li>
+          <li><a href="assets/glyphs/operable.svg"><img src="assets/glyphs/operable.svg" width="24" height="24" alt=""><span>operable</span></a></li>
+          <li><a href="assets/glyphs/understandable.svg"><img src="assets/glyphs/understandable.svg" width="24" height="24" alt=""><span>understandable</span></a></li>
+          <li><a href="assets/glyphs/robust.svg"><img src="assets/glyphs/robust.svg" width="24" height="24" alt=""><span>robust</span></a></li>
+        </ul>
+        <h3>Finding states</h3>
+        <ul class="glyphs" role="list">
+          <li><a href="assets/glyphs/issue.svg"><img src="assets/glyphs/issue.svg" width="24" height="24" alt=""><span>issue</span></a></li>
+          <li><a href="assets/glyphs/check-complete.svg"><img src="assets/glyphs/check-complete.svg" width="24" height="24" alt=""><span>rule check passed</span></a></li>
+          <li><a href="assets/glyphs/unverified.svg"><img src="assets/glyphs/unverified.svg" width="24" height="24" alt=""><span>unverified</span></a></li>
+          <li><a href="assets/glyphs/incomplete.svg"><img src="assets/glyphs/incomplete.svg" width="24" height="24" alt=""><span>incomplete</span></a></li>
+        </ul>
+        <h3>Utilities</h3>
+        <ul class="glyphs" role="list">
+          <li><a href="assets/glyphs/external-link.svg"><img src="assets/glyphs/external-link.svg" width="24" height="24" alt=""><span>external link</span></a></li>
+          <li><a href="assets/glyphs/download.svg"><img src="assets/glyphs/download.svg" width="24" height="24" alt=""><span>download</span></a></li>
+          <li><a href="assets/glyphs/terminal.svg"><img src="assets/glyphs/terminal.svg" width="24" height="24" alt=""><span>terminal</span></a></li>
+          <li><a href="assets/glyphs/filter.svg"><img src="assets/glyphs/filter.svg" width="24" height="24" alt=""><span>filter</span></a></li>
+          <li><a href="assets/glyphs/compare.svg"><img src="assets/glyphs/compare.svg" width="24" height="24" alt=""><span>compare</span></a></li>
+        </ul>
+        <p><a href="assets/glyphs/sprite.svg">SVG sprite</a> · <a href="assets/glyphs/glyph-sheet.png">Download glyph reference sheet</a> · <a href="identity.md#glyph-set">Glyph semantics and implementation</a></p>
+      </div>
+    </section>
+    <section id="campaign" class="section">
+      <div class="wrap">
+        <header class="section-head">
+          <h2>Campaign applications</h2>
+          <p>Templates and exported artwork for introducing the project and showing how to work through a finding.</p>
+        </header>
+        <div class="grid-3">
+          <article class="asset-preview card"><h3>Link preview</h3><img src="assets/campaign/link-preview.png" width="1200" height="630" loading="lazy" alt="Finding Relay. Find the issue. See the evidence. A local CLI for web accessibility auditing."><p class="small"><a href="assets/campaign/link-preview.png" download>Download 1200 × 630 PNG</a></p></article>
+          <article class="asset-preview card"><h3>Square social card</h3><img src="assets/campaign/social-square.png" width="1080" height="1080" loading="lazy" alt="Finding Relay. Find the issue. See the evidence. Local, open-source web accessibility auditing."><p class="small"><a href="assets/campaign/social-square.png" download>Download 1080 × 1080 PNG</a></p></article>
+          <article class="asset-preview card"><h3>Repository banner</h3><img src="assets/campaign/repository-banner.png" width="1280" height="420" loading="lazy" alt="Finding Relay. Local web accessibility checks with evidence you can review."><p class="small"><a href="assets/campaign/repository-banner.png" download>Download 1280 × 420 PNG</a></p></article>
+        </div>
+        <ul class="reference-links" style="margin-top:1.25rem">
+          <li><a href="collateral/landing.html">Landing page concept</a></li>
+          <li><a href="collateral/report-specimen.html">Illustrative report specimen</a></li>
+          <li><a href="collateral/one-sheet.pdf">Printable one-sheet PDF</a> · <a href="collateral/one-sheet.html">Editable HTML one-sheet</a></li>
+          <li><a href="collateral/campaign-artwork.html">Editable campaign artwork</a> · <a href="production.md">Export and usage notes</a></li>
+        </ul>
+      </div>
+    </section>
+    <section id="strategy" class="section">
+      <div class="wrap">
+        <div class="grid-2">
+          <div>
+            <h2>Position and launch</h2>
+            <p class="measure">Show a scoped crawl, the evidence behind a finding, and the handoff to someone who can review it.</p>
+          </div>
+          <ul class="reference-links">
+            <li><a href="naming-and-conflicts.md">Naming decision and conflict screen</a></li>
+            <li><a href="market-and-swot.md">Market positioning, competitor comparison, and SWOT</a></li>
+            <li><a href="voice-and-messaging.md">Voice, messages, and evidence for product claims</a></li>
+            <li><a href="launch-kit.md">Launch copy, demo, channels, and 30-day plan</a></li>
+            <li><a href="README.md">Handoff and publication decisions</a></li>
+          </ul>
+        </div>
+        <div class="grid-2 swot" role="group" aria-label="SWOT at a glance">
+          <div class="card"><h3>Strength</h3><p>Scoped crawling, saved evidence, and a checklist that carries human decisions back into the report.</p></div>
+          <div class="card"><h3>Weakness</h3><p>Alpha maturity, terminal setup, and coverage that depends on the scope and checks in each run.</p></div>
+          <div class="card"><h3>Opportunity</h3><p>Make repeat accessibility checks and review handoffs easier for small web teams.</p></div>
+          <div class="card"><h3>Threat</h3><p>Established tools cover much of the workflow, and similar software names make the full name and category important.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Finding Relay · Brand kit</span>
+      <a href="#main">Back to top</a>
+    </div>
+  </footer>
+</body>
+</html>

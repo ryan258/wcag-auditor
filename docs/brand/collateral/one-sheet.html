@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Finding Relay is a local, open-source command-line tool for web accessibility checks and review.">
+  <title>Finding Relay | Product one-sheet</title>
+  <link rel="stylesheet" href="../assets/brand.css">
+  <style>
+    @page { size: Letter; margin: 0.55in; }
+    .sheet { max-width: 49rem; padding: 1.5rem; margin: 0 auto; }
+    .sheet-logo { width: 13.5rem; margin-bottom: 1.25rem; }
+    .sheet-hero { padding: 1.5rem; margin-bottom: 1.35rem; }
+    .sheet h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); }
+    .sheet h2 { font-size: 1.5rem; margin-bottom: 0.6rem; }
+    .sheet h3 { font-size: 1.05rem; }
+    .sheet .grid-3 { margin-block: 0.85rem 1.25rem; gap: 1rem; }
+    .workflow-item::before { content: ""; display: block; width: 1.5rem; height: 1.5rem; margin-bottom: 0.4rem; background-size: contain; background-repeat: no-repeat; }
+    .workflow-item.crawl::before { background-image: url("../assets/glyphs/crawl.svg"); }
+    .workflow-item.evidence::before { background-image: url("../assets/glyphs/evidence.svg"); }
+    .workflow-item.review::before { background-image: url("../assets/glyphs/manual-review.svg"); }
+    .sheet .rule-top p { margin-top: 0.45rem; }
+    .sheet .scope { margin-top: 1.15rem; padding-top: 0.9rem; border-top: 1px solid var(--rule); }
+    .sheet .repo { margin-top: 0.85rem; }
+    .return { max-width: 49rem; margin: 1rem auto 0; padding-inline: 1.5rem; }
+    @media print {
+      .return { display: none; }
+      .sheet { max-width: none; padding: 0; font-size: 11pt; print-color-adjust: exact; }
+      .sheet .sheet-hero { padding: 18pt; margin-bottom: 14pt; }
+      .sheet h1 { font-size: 38pt; }
+      .sheet h2 { font-size: 16pt; }
+      .sheet h3 { font-size: 12pt; }
+      .sheet .lead { font-size: 13pt; }
+      .sheet .small, .sheet pre { font-size: 10pt; }
+      .sheet .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12pt; }
+      .sheet .grid-3 > div, .sheet .scope { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to one-sheet</a>
+  <p class="return"><a href="../index.html#campaign">Back to campaign assets</a></p>
+  <main id="main" tabindex="-1" class="sheet">
+    <img class="sheet-logo" src="../assets/logos/horizontal-standard.svg" alt="Finding Relay">
+    <header class="sheet-hero dark panel">
+      <span class="kicker">Open-source accessibility auditing</span>
+      <h1>Find the issue.<br>See the evidence.</h1>
+      <p class="lead">Run scoped WCAG 2.2 checks, save the findings, and give reviewers a clear place to start.</p>
+    </header>
+
+    <section aria-labelledby="workflow">
+      <h2 id="workflow">From crawl to review</h2>
+      <div class="grid-3">
+        <div class="rule-top workflow-item crawl">
+          <h3>Check your pages</h3>
+          <p>Choose a URL and crawl limits. Playwright Chromium runs the checks on your machine.</p>
+        </div>
+        <div class="rule-top workflow-item evidence">
+          <h3>Read the findings</h3>
+          <p>See the affected page, relevant criterion, and suggested next step when available.</p>
+        </div>
+        <div class="rule-top workflow-item review">
+          <h3>Hand off review</h3>
+          <p>Export the items that need judgment, record decisions, and merge them into saved results.</p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="first-run">
+      <h2 id="first-run">Try a single-page check</h2>
+      <p>From the project directory, after installing its dependencies and Chromium:</p>
+      <div class="command"><pre><code>./run.sh check https://example.com</code></pre></div>
+    </section>
+
+    <div class="scope">
+      <p><strong>Scope.</strong> Findings describe the pages and checks in the run. Use human evaluation for conformance decisions and include disabled people when assessing real use.</p>
+      <p class="repo"><a href="https://github.com/ryan258/wcag-auditor">Repository and installation instructions</a><br><span class="small">github.com/ryan258/wcag-auditor · MIT-licensed CLI</span></p>
+    </div>
+  </main>
+</body>
+</html>

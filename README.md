@@ -111,6 +111,12 @@ uv run flake8
 
 MIT
 
+## Brand and marketing
+
+The [brand and marketing kit](docs/brand/README.md) contains the identity standards,
+visual assets, market analysis, and launch materials. Open the
+[visual guide](docs/brand/index.html) from a local checkout to browse the examples.
+
 ## Evidence, CI, and saved reports
 
 The CLI returns **2** for failed or partial execution, zero audited pages, rule crashes,

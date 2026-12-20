@@ -1,0 +1,55 @@
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/inter-latin-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("fonts/atkinson-hyperlegible-next-latin-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/ibm-plex-mono-400.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --ink: #142523;
+  --paper: #F8F7F0;
+  --white: #FFFFFF;
+  --teal: #005C50;
+  --mint: #B8F0CE;
+  --muted: #4D605A;
+  --focus: #5A36BE;
+  --rule: #CDD7CC;
+  --issue: #A12631;
+  --issue-bg: #FCE9E7;
+  --review: #804600;
+  --review-bg: #FFF0D5;
+  --observed-bg: #E0F4E7;
+  --incomplete-bg: #F0EAFF;
+  --unverified-bg: #EEF1EB;
+  --font-display: "Inter", system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-code: "IBM Plex Mono", ui-monospace, monospace;
+  --measure: 66ch;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --radius: 0.5rem;
+  --target: 2.75rem;
+}

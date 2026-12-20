@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-labelledby="title">
+  <title id="title">Finding Relay</title>
+  <rect width="32" height="32" rx="6" fill="#005C50"/>
+  <path d="M6 12V6h6m8 0h6v6m0 8v6h-6m-8 0H6v-6" fill="none" stroke="#B8F0CE" stroke-width="2.5" stroke-linecap="square"/>
+  <path d="M11 13h10M11 19h4" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="21" cy="19" r="1.5" fill="#FFFFFF"/>
+</svg>
