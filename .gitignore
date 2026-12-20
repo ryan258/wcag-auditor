@@ -44,7 +44,9 @@ coverage.xml
 # Reports
 *.html
 *.json
-
+# Keep authored brand examples and design tokens.
+!/docs/brand/**/*.html
+!/docs/brand/assets/tokens.json
 
 # OS files
 .DS_Store

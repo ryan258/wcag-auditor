@@ -36,7 +36,8 @@ dev = [
     "pytest-playwright>=0.4.0",
     "flake8>=5.0.0",
     "black>=22.0.0",
-    "mypy>=0.990"
+    "mypy>=0.990",
+    "import-linter>=2.0",
 ]
 
 [project.scripts]
@@ -47,3 +48,34 @@ Repository = "https://github.com/ryan258/wcag-auditor"
 
 [tool.setuptools.dynamic]
 version = {attr = "wcag_auditor.__version__"}
+
+# Walls from docs/architecture/boundaries.md (ryan-architecture skill). Run: uv run lint-imports
+[tool.importlinter]
+root_packages = ["wcag_auditor"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Core never imports the CLI adapter"
+type = "forbidden"
+source_modules = ["wcag_auditor.auditor", "wcag_auditor.reporter", "wcag_auditor.report_model", "wcag_auditor.remediation", "wcag_auditor.rules", "wcag_auditor.user_pass"]
+forbidden_modules = ["wcag_auditor.cli"]
+
+[[tool.importlinter.contracts]]
+name = "Only the CLI owns the terminal (click, rich)"
+type = "forbidden"
+source_modules = ["wcag_auditor.auditor", "wcag_auditor.reporter", "wcag_auditor.report_model", "wcag_auditor.remediation", "wcag_auditor.rules", "wcag_auditor.user_pass"]
+forbidden_modules = ["click", "rich"]
+
+[[tool.importlinter.contracts]]
+name = "Reporter has no side effects (no crawling, no OpenRouter)"
+type = "forbidden"
+source_modules = ["wcag_auditor.reporter", "wcag_auditor.report_model"]
+forbidden_modules = ["playwright", "wcag_auditor.auditor", "wcag_auditor.user_pass"]
+# reporter reads rule metadata from rules.core_rules, and the rules import playwright for page types.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Synthetic review never crawls pages"
+type = "forbidden"
+source_modules = ["wcag_auditor.user_pass"]
+forbidden_modules = ["playwright", "wcag_auditor.auditor"]

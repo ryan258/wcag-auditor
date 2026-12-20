@@ -4,6 +4,7 @@ import html
 import json
 from datetime import datetime
 from typing import Any, Dict, List
+from urllib.parse import urlsplit
 
 from wcag_auditor import __version__
 from wcag_auditor.report_model import normalize_report, incomplete_reason
@@ -74,6 +75,18 @@ WCAG_22_AA_CRITERIA = {
 def _esc(value: Any) -> str:
     """HTML-escape a value for safe interpolation into markup."""
     return html.escape(str(value))
+
+
+def _html_link(url: Any, label: Any = None) -> str:
+    """Link only absolute web URLs; saved reports may contain untrusted fields."""
+    text = _esc(url if label is None else label)
+    try:
+        parsed = urlsplit(str(url))
+    except ValueError:
+        return text
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return text
+    return f'<a href="{_esc(url)}">{text}</a>'
 
 
 class Reporter:
@@ -517,8 +530,9 @@ class Reporter:
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WCAG Audit Report - {_esc(summary.get('base_url', 'Unknown'))}</title>
     <style>
-        body {{ font-family: Arial, sans-serif; margin: 20px; line-height: 1.5; }}
+        body {{ font-family: Arial, sans-serif; margin: 20px; line-height: 1.5; overflow-wrap: anywhere; }}
         code, pre {{ font-family: Menlo, Monaco, monospace; }}
+        pre {{ white-space: pre-wrap; }}
         .summary, .sampling {{ background: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 20px; }}
         .violation {{ border-left: 4px solid #d32f2f; padding: 10px; margin: 10px 0; background: #ffebee; }}
         .manual-review {{ border-left: 4px solid #6a1b9a; padding: 10px; margin: 10px 0; background: #f3e5f5; }}
@@ -539,7 +553,7 @@ class Reporter:
     <h1>WCAG Audit Report</h1>
     <div class="summary">
         <h2>Summary</h2>
-        <p><strong>URL:</strong> <a href="{_esc(summary.get('base_url', 'Unknown'))}">{_esc(summary.get('base_url', 'Unknown'))}</a></p>
+        <p><strong>URL:</strong> {_html_link(summary.get('base_url', 'Unknown'))}</p>
         <p><strong>Pages Audited:</strong> {summary.get('pages_audited', 0)}</p>
         <p><strong>Total Violations:</strong> {summary.get('total_violations', 0)}</p>
         <p><strong>Needs Manual Review:</strong> {summary.get('total_manual_reviews', 0)}</p>
@@ -563,7 +577,7 @@ class Reporter:
             impact = _esc(finding.get("impact", "unknown"))
             page_url = finding.get("page_url", "")
             page_title = finding.get("page_title", "Page")
-            page_html = f'<p><strong>Page:</strong> <a href="{_esc(page_url)}">{_esc(page_title)}</a></p>' if page_url else ''
+            page_html = f'<p><strong>Page:</strong> {_html_link(page_url, page_title)}</p>' if page_url else ''
 
             trunc_badge = ""
             if finding.get("truncated"):
@@ -605,7 +619,7 @@ class Reporter:
         for finding in manual_reviews:
             page_url = finding.get("page_url", "")
             page_title = finding.get("page_title", "Page")
-            page_html = f'<p><strong>Page:</strong> <a href="{_esc(page_url)}">{_esc(page_title)}</a></p>' if page_url else ''
+            page_html = f'<p><strong>Page:</strong> {_html_link(page_url, page_title)}</p>' if page_url else ''
 
             trunc_badge = ""
             if finding.get("truncated"):
