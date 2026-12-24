@@ -1,0 +1,4 @@
+[flake8]
+max-line-length = 120
+select = F,E9,E713,E711,E712,E721,E722
+exclude = .git,__pycache__,.venv,build,dist,.agents,.claude,.gitnexus

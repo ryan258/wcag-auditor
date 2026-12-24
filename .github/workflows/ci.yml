@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Install dependencies
+        run: uv sync --extra dev
+      - name: Install Chromium
+        run: uv run playwright install --with-deps chromium
+      - name: Architecture boundaries (import-linter)
+        run: uv run lint-imports
+      - name: Lint (flake8)
+        run: uv run flake8 wcag_auditor tests
+      - name: Type check (mypy)
+        run: uv run mypy wcag_auditor
+      - name: Run tests (pytest)
+        run: uv run pytest -q

@@ -1103,7 +1103,6 @@ dependencies = [
     { name = "click", version = "8.5.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "playwright" },
     { name = "rich" },
-    { name = "urllib3" },
 ]
 
 [package.optional-dependencies]
@@ -1129,5 +1128,4 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0.0" },
     { name = "pytest-playwright", marker = "extra == 'dev'", specifier = ">=0.4.0" },
     { name = "rich", specifier = ">=13.0.0" },
-    { name = "urllib3", specifier = ">=1.26.0" },
 ]

@@ -65,3 +65,6 @@ reports/
 # Environment variables
 .env
 .env.local
+
+# Machine-local agent settings
+.claude/settings.local.json
