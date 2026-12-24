@@ -4,6 +4,16 @@ from collections import Counter
 from copy import deepcopy
 import hashlib
 import json
+from typing import Any, Dict
+
+
+def compute_fingerprint(finding: Dict[str, Any]) -> str:
+    """Compute a stable baseline fingerprint for a finding."""
+    rule = finding.get("rule", "unknown")
+    template = finding.get("page_template", "/")
+    selector = finding.get("selector") or "unknown"
+    key = f"{rule}:{template}:{selector}"
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
 def normalize_report(data):

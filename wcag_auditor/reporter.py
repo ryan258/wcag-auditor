@@ -2,79 +2,25 @@
 
 import html
 import json
+import time
+from collections import OrderedDict
 from datetime import datetime
 from typing import Any, Dict, List
 from urllib.parse import urlsplit
 
 from wcag_auditor import __version__
-from wcag_auditor.report_model import normalize_report, incomplete_reason
-
-WCAG_22_AA_CRITERIA = {
-    # 1. Perceivable
-    "1.1.1": {"name": "Non-text Content", "level": "A"},
-    "1.2.1": {"name": "Audio-only and Video-only (Prerecorded)", "level": "A"},
-    "1.2.2": {"name": "Captions (Prerecorded)", "level": "A"},
-    "1.2.3": {"name": "Audio Description or Media Alternative (Prerecorded)", "level": "A"},
-    "1.2.4": {"name": "Captions (Live)", "level": "AA"},
-    "1.2.5": {"name": "Audio Description (Prerecorded)", "level": "AA"},
-    "1.3.1": {"name": "Info and Relationships", "level": "A"},
-    "1.3.2": {"name": "Meaningful Sequence", "level": "A"},
-    "1.3.3": {"name": "Sensory Characteristics", "level": "A"},
-    "1.3.4": {"name": "Orientation", "level": "AA"},
-    "1.3.5": {"name": "Identify Input Purpose", "level": "AA"},
-    "1.4.1": {"name": "Use of Color", "level": "A"},
-    "1.4.2": {"name": "Audio Control", "level": "A"},
-    "1.4.3": {"name": "Contrast (Minimum)", "level": "AA"},
-    "1.4.4": {"name": "Resize Text", "level": "AA"},
-    "1.4.5": {"name": "Images of Text", "level": "AA"},
-    "1.4.10": {"name": "Reflow", "level": "AA"},
-    "1.4.11": {"name": "Non-text Contrast", "level": "AA"},
-    "1.4.12": {"name": "Text Spacing", "level": "AA"},
-    "1.4.13": {"name": "Content on Hover or Focus", "level": "AA"},
-    # 2. Operable
-    "2.1.1": {"name": "Keyboard", "level": "A"},
-    "2.1.2": {"name": "No Keyboard Trap", "level": "A"},
-    "2.1.4": {"name": "Character Key Shortcuts", "level": "A"},
-    "2.2.1": {"name": "Timing Adjustable", "level": "A"},
-    "2.2.2": {"name": "Pause, Stop, Hide", "level": "A"},
-    "2.3.1": {"name": "Three Flashes or Below Threshold", "level": "A"},
-    "2.4.1": {"name": "Bypass Blocks", "level": "A"},
-    "2.4.2": {"name": "Page Titled", "level": "A"},
-    "2.4.3": {"name": "Focus Order", "level": "A"},
-    "2.4.4": {"name": "Link Purpose (In Context)", "level": "A"},
-    "2.4.5": {"name": "Multiple Ways", "level": "AA"},
-    "2.4.6": {"name": "Headings and Labels", "level": "AA"},
-    "2.4.7": {"name": "Focus Visible", "level": "AA"},
-    "2.4.11": {"name": "Focus Not Obscured (Minimum)", "level": "AA"},
-    "2.5.1": {"name": "Pointer Gestures", "level": "A"},
-    "2.5.2": {"name": "Pointer Cancellation", "level": "A"},
-    "2.5.3": {"name": "Label in Name", "level": "A"},
-    "2.5.4": {"name": "Motion Actuation", "level": "A"},
-    "2.5.7": {"name": "Dragging Movements", "level": "AA"},
-    "2.5.8": {"name": "Target Size (Minimum)", "level": "AA"},
-    # 3. Understandable
-    "3.1.1": {"name": "Language of Page", "level": "A"},
-    "3.1.2": {"name": "Language of Parts", "level": "AA"},
-    "3.2.1": {"name": "On Focus", "level": "A"},
-    "3.2.2": {"name": "On Input", "level": "A"},
-    "3.2.3": {"name": "Consistent Navigation", "level": "AA"},
-    "3.2.4": {"name": "Consistent Identification", "level": "AA"},
-    "3.2.6": {"name": "Consistent Help", "level": "A"},
-    "3.3.1": {"name": "Error Identification", "level": "A"},
-    "3.3.2": {"name": "Labels or Instructions", "level": "A"},
-    "3.3.3": {"name": "Error Suggestion", "level": "AA"},
-    "3.3.4": {"name": "Error Prevention (Legal, Financial, Data)", "level": "AA"},
-    "3.3.7": {"name": "Redundant Entry", "level": "A"},
-    "3.3.8": {"name": "Accessible Authentication (Minimum)", "level": "AA"},
-    # 4. Robust
-    "4.1.2": {"name": "Name, Role, Value", "level": "A"},
-    "4.1.3": {"name": "Status Messages", "level": "AA"}
-}
+from wcag_auditor.report_model import incomplete_reason, normalize_report
+from wcag_auditor.wcag_data import WCAG_22_AA_CRITERIA, understanding_url
 
 
 def _esc(value: Any) -> str:
     """HTML-escape a value for safe interpolation into markup."""
     return html.escape(str(value))
+
+
+def _md_cell(value: Any) -> str:
+    """Escape a value for safe interpolation inside a Markdown table cell."""
+    return str(value).replace("|", "\\|").replace("\r\n", " ").replace("\n", " ")
 
 
 def _html_link(url: Any, label: Any = None) -> str:
@@ -127,8 +73,6 @@ class Reporter:
             return f"## {heading} (0)\n\nNone.\n"
 
         # Group findings by rule so shared metadata isn't repeated.
-        from collections import OrderedDict
-
         groups: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
         for finding in findings:
             rule = finding.get("rule", "Unknown")
@@ -152,7 +96,7 @@ class Reporter:
 
             # Check if any instance was truncated, and display a note
             is_truncated = any(inst.get("truncated") for inst in instances)
-            page_totals = {}
+            page_totals: Dict[str, int] = {}
             for inst in instances:
                 p_url = inst.get("page_url", "")
                 if inst.get("truncated") and "total" in inst:
@@ -162,9 +106,13 @@ class Reporter:
             total_matched = sum(page_totals.values()) if is_truncated else len(instances)
             truncation_suffix = f" (showing {len(instances)} of {total_matched})" if is_truncated else ""
 
+            wcag_ref = group["wcag"]
+            wcag_url = understanding_url(wcag_ref)
+            wcag_display = f"[{wcag_ref}]({wcag_url})" if wcag_url else str(wcag_ref)
+
             block = [
                 f"### {group['rule']} ({len(instances)}){truncation_suffix}",
-                f"- **WCAG:** {group['wcag']} (Level {group['level']})",
+                f"- **WCAG:** {wcag_display} (Level {group['level']})",
                 f"- **Impact:** {group['impact']}",
                 f"- **Description:** {group['description']}",
                 f"- **Suggestion:** {group['suggestion']}",
@@ -180,11 +128,11 @@ class Reporter:
             block.append("|---|------|---------|--------------------|")
             for idx, instance in enumerate(instances, 1):
                 page_url = instance.get("page_url")
-                page_title = instance.get("page_title", "Page")
+                page_title = _md_cell(instance.get("page_title", "Page")).replace("]", "\\]")
                 page_cell = f"[{page_title}]({page_url})" if page_url else "Unknown"
 
-                element = str(instance.get("element", "Unknown")).replace("|", "\\|").replace("\n", " ")
-                message = str(instance.get("message", "")).replace("|", "\\|").replace("\n", " ")
+                element = _md_cell(instance.get("element", "Unknown"))
+                message = _md_cell(instance.get("message", ""))
 
                 details = []
                 if instance.get("selector"):
@@ -195,13 +143,17 @@ class Reporter:
                     details.append(f"**Role:** `{instance['role']}`")
                 if instance.get("bounding_box"):
                     bbox = instance["bounding_box"]
-                    details.append(f"**Coords:** x={bbox.get('x')}, y={bbox.get('y')}, w={bbox.get('width')}, h={bbox.get('height')}")
+                    coords = (
+                        f"x={bbox.get('x')}, y={bbox.get('y')}, "
+                        f"w={bbox.get('width')}, h={bbox.get('height')}"
+                    )
+                    details.append(f"**Coords:** {coords}")
                 if instance.get("frame_context"):
                     fc = instance["frame_context"]
                     details.append(f"**Frame:** `{fc.get('src') or fc.get('name')}`")
 
                 if details:
-                    escaped_details = [d.replace("|", "\\|") for d in details]
+                    escaped_details = [_md_cell(d) for d in details]
                     message += " <br>" + " \\| ".join(escaped_details)
 
                 block.append(f"| {idx} | {page_cell} | `{element}` | {message} |")
@@ -523,6 +475,14 @@ class Reporter:
         wcag_em = self.results.get("wcag_em", {})
         summary = self._summary()
 
+        def _wcag_html(finding: Dict[str, Any]) -> str:
+            wcag_code = finding.get("wcag")
+            level = _esc(finding.get("level", "Unknown"))
+            url = understanding_url(wcag_code)
+            if url:
+                return f'{_html_link(url, wcag_code)} (Level {level})'
+            return f'{_esc(wcag_code or "Unknown")} (Level {level})'
+
         html_output = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -530,28 +490,134 @@ class Reporter:
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WCAG Audit Report - {_esc(summary.get('base_url', 'Unknown'))}</title>
     <style>
-        body {{ font-family: Arial, sans-serif; margin: 20px; line-height: 1.5; overflow-wrap: anywhere; }}
-        code, pre {{ font-family: Menlo, Monaco, monospace; }}
-        pre {{ white-space: pre-wrap; }}
-        .summary, .sampling {{ background: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 20px; }}
-        .violation {{ border-left: 4px solid #d32f2f; padding: 10px; margin: 10px 0; background: #ffebee; }}
-        .manual-review {{ border-left: 4px solid #6a1b9a; padding: 10px; margin: 10px 0; background: #f3e5f5; }}
-        .warning {{ border-left: 4px solid #ff9800; padding: 10px; margin: 10px 0; background: #fff3e0; }}
-        .passed {{ border-left: 4px solid #4caf50; padding: 10px; margin: 10px 0; background: #e8f5e8; }}
-        .user-pass {{ background: #eef4ff; padding: 15px; border-radius: 5px; margin: 20px 0; }}
-        .user-pass-theme, .user-pass-rewrite {{ border-left: 4px solid #1d4ed8; padding: 10px; margin: 10px 0; background: #f8fbff; }}
-        .rule {{ font-weight: bold; }}
-        .impact {{ display: inline-block; padding: 2px 6px; border-radius: 3px; font-size: 0.8em; }}
-        .impact-critical {{ background: #d32f2f; color: white; }}
-        .impact-serious {{ background: #ff9800; color: white; }}
-        .impact-moderate {{ background: #ffeb3b; color: black; }}
-        .impact-minor {{ background: #9e9e9e; color: white; }}
-        .impact-unknown {{ background: #607d8b; color: white; }}
+        *, *::before, *::after {{ box-sizing: border-box; }}
+        body {{
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            margin: 0;
+            padding: 1.25rem;
+            line-height: 1.55;
+            color: #14171a;
+            background: #fbfaf7;
+            overflow-wrap: anywhere;
+        }}
+        .skip-link {{
+            position: absolute;
+            left: -9999px;
+            top: 0;
+            background: #14171a;
+            color: #ffffff;
+            padding: 0.5rem 0.75rem;
+            text-decoration: none;
+            font-weight: 600;
+        }}
+        .skip-link:focus {{
+            left: 1rem;
+            top: 1rem;
+            z-index: 1000;
+        }}
+        a {{ color: #1d4ed8; }}
+        a:focus-visible, summary:focus-visible {{
+            outline: 3px solid #1d4ed8;
+            outline-offset: 2px;
+        }}
+        header, main, footer {{ max-width: 68rem; margin: 0 auto; }}
+        nav.section-nav {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin: 0.75rem 0 1.25rem;
+        }}
+        nav.section-nav a {{
+            padding: 0.25rem 0.6rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            background: #ffffff;
+            text-decoration: none;
+            font-size: 0.9rem;
+        }}
+        code, pre {{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }}
+        pre {{
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 0.75rem;
+            border-radius: 4px;
+        }}
+        .summary, .sampling {{
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            padding: 1rem;
+            border-radius: 6px;
+            margin-bottom: 1.25rem;
+        }}
+        .violation {{
+            border-left: 4px solid #991b1b;
+            padding: 0.85rem 1rem;
+            margin: 0.75rem 0;
+            background: #fef2f2;
+        }}
+        .manual-review {{
+            border-left: 4px solid #581c87;
+            padding: 0.85rem 1rem;
+            margin: 0.75rem 0;
+            background: #faf5ff;
+        }}
+        .warning {{
+            border-left: 4px solid #9a3412;
+            padding: 0.85rem 1rem;
+            margin: 0.75rem 0;
+            background: #fff7ed;
+        }}
+        .passed {{
+            border-left: 4px solid #166534;
+            padding: 0.85rem 1rem;
+            margin: 0.75rem 0;
+            background: #f0fdf4;
+        }}
+        .user-pass {{
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            padding: 1rem;
+            border-radius: 6px;
+            margin: 1.25rem 0;
+        }}
+        .user-pass-theme, .user-pass-rewrite {{
+            border-left: 4px solid #1e40af;
+            padding: 0.75rem 1rem;
+            margin: 0.75rem 0;
+            background: #ffffff;
+        }}
+        .rule {{ font-weight: 700; }}
+        .impact {{
+            display: inline-block;
+            padding: 0.125rem 0.45rem;
+            border-radius: 3px;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }}
+        .impact-critical {{ background: #991b1b; color: #ffffff; }}
+        .impact-serious {{ background: #9a3412; color: #ffffff; }}
+        .impact-moderate {{ background: #fef08a; color: #14171a; border: 1px solid #ca8a04; }}
+        .impact-minor {{ background: #374151; color: #ffffff; }}
+        .impact-unknown {{ background: #334155; color: #ffffff; }}
+        .impact-truncated {{ background: #3730a3; color: #ffffff; }}
     </style>
 </head>
 <body>
-    <h1>WCAG Audit Report</h1>
-    <div class="summary">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <header>
+        <h1>WCAG Audit Report</h1>
+        <nav class="section-nav" aria-label="Report sections">
+            <a href="#summary">Summary</a>
+            <a href="#violations">Violations ({len(violations)})</a>
+            <a href="#manual-reviews">Needs Manual Review ({len(manual_reviews)})</a>
+            <a href="#warnings">Warnings ({len(warnings)})</a>
+            <a href="#passed">Passed ({len(passed)})</a>
+        </nav>
+    </header>
+    <main id="main-content">
+    <section id="summary" class="summary">
         <h2>Summary</h2>
         <p><strong>URL:</strong> {_html_link(summary.get('base_url', 'Unknown'))}</p>
         <p><strong>Pages Audited:</strong> {summary.get('pages_audited', 0)}</p>
@@ -562,14 +628,15 @@ class Reporter:
         <p><strong>Total Warnings:</strong> {summary.get('total_warnings', 0)}</p>
         <p><strong>Total Passed:</strong> {summary.get('total_passed', 0)}</p>
         <p><strong>Generated:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
-    </div>
-    <div class="sampling">
+    </section>
+    <section class="sampling">
         <h2>WCAG-EM Sampling</h2>
         <p><strong>Strategy:</strong> {_esc(sampling.get('strategy', 'Unknown'))}</p>
         <p><strong>Sampled Pages:</strong> {_esc(sampling.get('sampled_pages', 0))}</p>
         <p><strong>Unique Templates:</strong> {_esc(sampling.get('unique_templates', 0))}</p>
         <p><strong>Methodology:</strong> {_esc(wcag_em.get('methodology', 'Not provided'))}</p>
-    </div>
+    </section>
+    <section id="violations">
     <h2>Violations ({len(violations)})</h2>
 """
 
@@ -581,25 +648,35 @@ class Reporter:
 
             trunc_badge = ""
             if finding.get("truncated"):
-                trunc_badge = f' <span class="impact" style="background: #7986cb; color: white;">TRUNCATED (showing some of {finding.get("total")})</span>'
+                trunc_badge = (
+                    f' <span class="impact impact-truncated">'
+                    f'TRUNCATED (showing some of {_esc(finding.get("total"))})</span>'
+                )
 
             html_output += f"""
     <div class="violation">
         <div class="rule">{_esc(finding.get('rule', 'Unknown'))} <span class="impact impact-{impact}">{impact.upper()}</span>{trunc_badge}</div>
         {page_html}
         <p><strong>Description:</strong> {_esc(finding.get('description', 'No description'))}</p>
-        <p><strong>WCAG:</strong> {_esc(finding.get('wcag', 'Unknown'))} (Level {_esc(finding.get('level', 'Unknown'))})</p>
+        <p><strong>WCAG:</strong> {_wcag_html(finding)}</p>
         <p><strong>Element:</strong> <code>{_esc(finding.get('element', 'Unknown'))}</code></p>
 """
             if finding.get("selector"):
                 html_output += f"        <p><strong>Selector:</strong> <code>{_esc(finding['selector'])}</code></p>\n"
             if finding.get("accessible_name"):
-                html_output += f"        <p><strong>Accessible Name:</strong> <code>\"{_esc(finding['accessible_name'])}\"</code></p>\n"
+                html_output += (
+                    f"        <p><strong>Accessible Name:</strong> "
+                    f"<code>\"{_esc(finding['accessible_name'])}\"</code></p>\n"
+                )
             if finding.get("role"):
                 html_output += f"        <p><strong>Role:</strong> <code>{_esc(finding['role'])}</code></p>\n"
             if finding.get("bounding_box"):
                 bbox = finding["bounding_box"]
-                html_output += f"        <p><strong>Bounding Box:</strong> <code>x={bbox.get('x')}, y={bbox.get('y')}, w={bbox.get('width')}, h={bbox.get('height')}</code></p>\n"
+                html_output += (
+                    f"        <p><strong>Bounding Box:</strong> "
+                    f"<code>x={bbox.get('x')}, y={bbox.get('y')}, "
+                    f"w={bbox.get('width')}, h={bbox.get('height')}</code></p>\n"
+                )
             if finding.get("frame_context"):
                 fc = finding["frame_context"]
                 html_output += f"        <p><strong>Frame Context:</strong> <code>{_esc(fc)}</code></p>\n"
@@ -613,7 +690,8 @@ class Reporter:
 """
             html_output += "    </div>\n"
 
-        html_output += f"""
+        html_output += f"""    </section>
+    <section id="manual-reviews">
     <h2>Needs Manual Review ({len(manual_reviews)})</h2>
 """
         for finding in manual_reviews:
@@ -623,25 +701,35 @@ class Reporter:
 
             trunc_badge = ""
             if finding.get("truncated"):
-                trunc_badge = f' <span class="impact" style="background: #7986cb; color: white;">TRUNCATED (showing some of {finding.get("total")})</span>'
+                trunc_badge = (
+                    f' <span class="impact impact-truncated">'
+                    f'TRUNCATED (showing some of {_esc(finding.get("total"))})</span>'
+                )
 
             html_output += f"""
     <div class="manual-review">
         <div class="rule">{_esc(finding.get('rule', 'Unknown'))}{trunc_badge}</div>
         {page_html}
         <p><strong>Description:</strong> {_esc(finding.get('description', 'No description'))}</p>
-        <p><strong>WCAG:</strong> {_esc(finding.get('wcag', 'Unknown'))} (Level {_esc(finding.get('level', 'Unknown'))})</p>
+        <p><strong>WCAG:</strong> {_wcag_html(finding)}</p>
         <p><strong>Element:</strong> <code>{_esc(finding.get('element', 'Unknown'))}</code></p>
 """
             if finding.get("selector"):
                 html_output += f"        <p><strong>Selector:</strong> <code>{_esc(finding['selector'])}</code></p>\n"
             if finding.get("accessible_name"):
-                html_output += f"        <p><strong>Accessible Name:</strong> <code>\"{_esc(finding['accessible_name'])}\"</code></p>\n"
+                html_output += (
+                    f"        <p><strong>Accessible Name:</strong> "
+                    f"<code>\"{_esc(finding['accessible_name'])}\"</code></p>\n"
+                )
             if finding.get("role"):
                 html_output += f"        <p><strong>Role:</strong> <code>{_esc(finding['role'])}</code></p>\n"
             if finding.get("bounding_box"):
                 bbox = finding["bounding_box"]
-                html_output += f"        <p><strong>Bounding Box:</strong> <code>x={bbox.get('x')}, y={bbox.get('y')}, w={bbox.get('width')}, h={bbox.get('height')}</code></p>\n"
+                html_output += (
+                    f"        <p><strong>Bounding Box:</strong> "
+                    f"<code>x={bbox.get('x')}, y={bbox.get('y')}, "
+                    f"w={bbox.get('width')}, h={bbox.get('height')}</code></p>\n"
+                )
             if finding.get("frame_context"):
                 fc = finding["frame_context"]
                 html_output += f"        <p><strong>Frame Context:</strong> <code>{_esc(fc)}</code></p>\n"
@@ -652,7 +740,8 @@ class Reporter:
     </div>
 """
 
-        html_output += f"""
+        html_output += f"""    </section>
+    <section id="warnings">
     <h2>Warnings ({len(warnings)})</h2>
 """
         for warning in warnings:
@@ -663,20 +752,21 @@ class Reporter:
     </div>
 """
 
+        html_output += "    </section>\n"
         html_output += self._render_html_user_pass()
 
-        html_output += f"""
+        html_output += f"""    <section id="passed">
     <h2>Passed Checks ({len(passed)})</h2>
 """
         for passed_item in passed:
             html_output += f"""
     <div class="passed">
         <div class="rule">{_esc(passed_item.get('rule', 'Unknown'))}</div>
-        <p><strong>Description:</strong> {_esc(passed_item.get('description', 'No description'))} - WCAG {_esc(passed_item.get('wcag', 'Unknown'))} (Level {_esc(passed_item.get('level', 'Unknown'))})</p>
+        <p><strong>Description:</strong> {_esc(passed_item.get('description', 'No description'))} - WCAG {_wcag_html(passed_item)}</p>
     </div>
 """
 
-        html_output += "</body>\n</html>"
+        html_output += "    </section>\n    </main>\n</body>\n</html>"
         return html_output
 
     def _generate_markdown(self) -> str:
@@ -813,6 +903,8 @@ This report covers the degree of conformance for the following accessibility sta
 | --- | --- | --- |
 """
         known_issues = self.results.get("known_issues", [])
+        not_applicable_items = self.results.get("not_applicable", [])
+        incomplete = incomplete_reason(self.results)
         # Sort criteria by numerical parts
         for wcag, info in sorted(WCAG_22_AA_CRITERIA.items(), key=lambda x: [int(c) for c in x[0].split('.')]):
             # Get findings for this criterion
@@ -820,15 +912,27 @@ This report covers the degree of conformance for the following accessibility sta
             crit_known = [f for f in known_issues if f.get("wcag") == wcag and f.get("finding_type") != "needs_review"]
             crit_reviews = [f for f in manual_reviews if f.get("wcag") == wcag]
             crit_reviews += [f for f in known_issues if f.get("wcag") == wcag and f.get("finding_type") == "needs_review"]
+            crit_na = [f for f in not_applicable_items if f.get("wcag") == wcag]
 
             # Find rules covering this
             matching_rules = [r for r in rules if r.metadata.wcag_criterion == wcag]
             matching_rule_ids = {rule.metadata.id for rule in matching_rules}
-            successful_rule_ids = {
-                finding.get("rule")
-                for finding in passed
-                if finding.get("rule") in matching_rule_ids and finding.get("status") != "not_applicable"
+            automated_rule_ids = {
+                rule.metadata.id
+                for rule in matching_rules
+                if getattr(rule.metadata, "coverage_type", "automated") == "automated"
             }
+            matching_passed = [f for f in passed if f.get("rule") in matching_rule_ids or f.get("wcag") == wcag]
+            successful_automated_ids = {
+                finding.get("rule")
+                for finding in matching_passed
+                if finding.get("rule") in automated_rule_ids and finding.get("status") != "not_applicable"
+            }
+            human_passed = [f for f in matching_passed if f.get("verdict") == "pass"]
+            all_not_applicable = (
+                bool(matching_passed)
+                and all(f.get("status") == "not_applicable" for f in matching_passed)
+            ) or (bool(crit_na) and not matching_passed)
             crashed_rule_ids = {
                 warning.get("rule")
                 for warning in warnings
@@ -837,20 +941,50 @@ This report covers the degree of conformance for the following accessibility sta
 
             all_crit_issues = crit_violations + crit_known
             if all_crit_issues:
-                messages = list(dict.fromkeys(f.get("message", "") for f in all_crit_issues))
-                pages = list(dict.fromkeys(f.get("page_url", "general") for f in all_crit_issues))
+                messages = list(dict.fromkeys(_md_cell(f.get("message", "")) for f in all_crit_issues))
+                pages = list(dict.fromkeys(_md_cell(f.get("page_url", "general")) for f in all_crit_issues))
                 pages_str = ", ".join(pages)
                 known_note = " (includes baseline-suppressed issues)" if (crit_known and not crit_violations) else ""
-                report += f"| {wcag} {info['name']} (Level {info['level']}) | Partially Supports | Issues found{known_note}: {'; '.join(messages)} (on {pages_str}). |\n"
+                report += (
+                    f"| {wcag} {info['name']} (Level {info['level']}) | Partially Supports | "
+                    f"Issues found{known_note}: {'; '.join(messages)} (on {pages_str}). |\n"
+                )
             elif crit_reviews:
-                messages = list(dict.fromkeys(f.get("message", "") for f in crit_reviews))
-                report += f"| {wcag} {info['name']} (Level {info['level']}) | Not Evaluated | Requires manual review. Findings needing evaluation: {'; '.join(messages)}. |\n"
-            elif successful_rule_ids and not crashed_rule_ids and not incomplete_reason(self.results):
-                report += f"| {wcag} {info['name']} (Level {info['level']}) | Supports | Supports (automated checks only). No violations detected. |\n"
+                messages = list(dict.fromkeys(_md_cell(f.get("message", "")) for f in crit_reviews))
+                report += (
+                    f"| {wcag} {info['name']} (Level {info['level']}) | Not Evaluated | "
+                    f"Requires manual review. Findings needing evaluation: {'; '.join(messages)}. |\n"
+                )
+            elif all_not_applicable and not crashed_rule_ids and not incomplete:
+                report += (
+                    f"| {wcag} {info['name']} (Level {info['level']}) | Not Applicable | "
+                    f"Applicable content was not present or was adjudicated not applicable. |\n"
+                )
+            elif human_passed and not crashed_rule_ids and not incomplete:
+                report += (
+                    f"| {wcag} {info['name']} (Level {info['level']}) | Supports | "
+                    f"Verified through manual review adjudication. |\n"
+                )
+            elif successful_automated_ids and not crashed_rule_ids and not incomplete:
+                report += (
+                    f"| {wcag} {info['name']} (Level {info['level']}) | Supports | "
+                    f"Supports (automated checks only). No violations detected. |\n"
+                )
+            elif matching_rules and not automated_rule_ids and matching_passed and not crashed_rule_ids:
+                report += (
+                    f"| {wcag} {info['name']} (Level {info['level']}) | Not Evaluated | "
+                    f"Heuristic scan detected no obvious indicators; manual evaluation is required. |\n"
+                )
             elif matching_rules:
-                report += f"| {wcag} {info['name']} (Level {info['level']}) | Not Evaluated | No successful automated check was recorded. |\n"
+                report += (
+                    f"| {wcag} {info['name']} (Level {info['level']}) | Not Evaluated | "
+                    f"No successful automated check was recorded. |\n"
+                )
             else:
-                report += f"| {wcag} {info['name']} (Level {info['level']}) | Not Evaluated | Requires manual assessment (not covered by automated checks). |\n"
+                report += (
+                    f"| {wcag} {info['name']} (Level {info['level']}) | Not Evaluated | "
+                    f"Requires manual assessment (not covered by automated checks). |\n"
+                )
 
         return report
 
@@ -858,20 +992,21 @@ This report covers the degree of conformance for the following accessibility sta
         violations = self.results.get("violations", [])
         manual_reviews = self.results.get("manual_reviews", [])
 
-        rules_map = {}
+        rules_map: Dict[str, Dict[str, Any]] = {}
         for rule in violations + manual_reviews:
             rule_id = rule.get("rule", "Unknown")
             if rule_id not in rules_map:
-                wcag = rule.get("wcag", "")
-                help_url = f"https://www.w3.org/WAI/WCAG22/Understanding/{wcag.replace('.', '-')}.html" if wcag else ""
-                rules_map[rule_id] = {
+                help_url = understanding_url(rule.get("wcag"))
+                rule_entry: Dict[str, Any] = {
                     "id": rule_id,
                     "name": rule_id,
                     "shortDescription": {
                         "text": rule.get("description", "No description provided")
                     },
-                    "helpUri": help_url
                 }
+                if help_url:
+                    rule_entry["helpUri"] = help_url
+                rules_map[rule_id] = rule_entry
 
         results_list = []
         for finding in violations + manual_reviews:
@@ -881,21 +1016,26 @@ This report covers the degree of conformance for the following accessibility sta
             if is_manual:
                 message = f"[Needs Review] {message}"
 
-            level = "error"
-            impact = finding.get("impact", "moderate")
-            if impact in ["minor", "moderate"]:
-                level = "warning"
-            elif impact in ["serious", "critical"]:
-                level = "error"
+            if is_manual:
+                level = "note"
+                kind = "review"
+            else:
+                kind = "fail"
+                impact = finding.get("impact", "moderate")
+                if impact in ["minor", "moderate"]:
+                    level = "warning"
+                else:
+                    level = "error"
 
-            region = {}
+            region: Dict[str, Any] = {}
             if finding.get("element"):
                 region["snippet"] = {
                     "text": finding["element"]
                 }
 
-            result_item = {
+            result_item: Dict[str, Any] = {
                 "ruleId": rule_id,
+                "kind": kind,
                 "message": {
                     "text": message
                 },
@@ -911,6 +1051,10 @@ This report covers the degree of conformance for the following accessibility sta
                     }
                 ]
             }
+            if finding.get("fingerprint"):
+                result_item["partialFingerprints"] = {
+                    "wcagAuditorFingerprint": finding["fingerprint"]
+                }
             results_list.append(result_item)
 
         sarif_data = {
@@ -930,3 +1074,133 @@ This report covers the degree of conformance for the following accessibility sta
             ]
         }
         return json.dumps(sarif_data, indent=2)
+
+
+def render_executive_markdown(data: Dict[str, Any], url: str, raw_report_name: str) -> str:
+    """Assemble the executive report markdown from structured data."""
+    sc = data.get("scorecard", {})
+    lines = [
+        "# WCAG Compliance Executive Report",
+        "",
+        "**Site:** {0}".format(url),
+        "**Date:** {0}".format(time.strftime("%Y-%m-%d %H:%M")),
+        "**Pages Audited:** {0}".format(sc.get("pages_audited", 0)),
+        "**Risk Assessment:** {0}".format(data.get("risk_assessment", "unknown").upper()),
+        "",
+    ]
+
+    summary = data.get("executive_summary", "")
+    if summary:
+        lines.append("## Executive Summary")
+        lines.append("")
+        lines.append(summary)
+        lines.append("")
+
+    lines.append("## Compliance Scorecard")
+    lines.append("")
+    lines.append("| Metric | Value |")
+    lines.append("|--------|-------|")
+    lines.append("| Pages Audited | {0} |".format(sc.get("pages_audited", 0)))
+    lines.append("| Total Violations | {0} |".format(sc.get("total_violations", 0)))
+    lines.append("| Unique Rules Violated | {0} |".format(sc.get("unique_rules_violated", 0)))
+    lines.append("| Critical Issues | {0} |".format(sc.get("critical_count", 0)))
+    lines.append("| Serious Issues | {0} |".format(sc.get("serious_count", 0)))
+    lines.append("| Moderate Issues | {0} |".format(sc.get("moderate_count", 0)))
+    lines.append("| WCAG Level A Failures | {0} |".format(sc.get("level_a_failures", 0)))
+    lines.append("| WCAG Level AA Failures | {0} |".format(sc.get("level_aa_failures", 0)))
+    lines.append("| Passed Checks | {0} |".format(sc.get("total_passed", 0)))
+    lines.append("| Needs Manual Review | {0} |".format(sc.get("total_manual_reviews", 0)))
+    lines.append("")
+
+    priority_actions = data.get("priority_actions", [])
+    if priority_actions:
+        lines.append("## Priority Action Plan")
+        lines.append("")
+        icons = {"P1": "\U0001f534", "P2": "\U0001f7e1", "P3": "\U0001f7e2"}
+        for action in priority_actions:
+            if not isinstance(action, dict):
+                continue
+            priority = str(action.get("priority", "P3"))
+            icon = icons.get(priority, "\u26aa")
+            rule = action.get("rule", "unknown")
+            lines.append("### {0} {1}: {2}".format(icon, priority, rule))
+            lines.append("")
+            what_text = action.get("what", "")
+            if what_text:
+                lines.append("**What:** {0}".format(what_text))
+                lines.append("")
+            why_text = action.get("why", "")
+            if why_text:
+                lines.append("**Why:** {0}".format(why_text))
+                lines.append("")
+            fix_text = action.get("fix", "")
+            if fix_text:
+                lines.append("**Fix:**")
+                lines.append("")
+                lines.append(fix_text)
+                lines.append("")
+
+    quick_wins = data.get("quick_wins", [])
+    if quick_wins:
+        lines.append("## Quick Wins")
+        lines.append("")
+        for win in quick_wins:
+            if isinstance(win, str) and win.strip():
+                lines.append("- {0}".format(win.strip()))
+        lines.append("")
+
+    insights = data.get("synthetic_reviewer_insights", [])
+    if insights:
+        lines.append("## Synthetic Reviewer Insights")
+        lines.append("")
+        lines.append(
+            "*These findings come from simulated screen-reader and cognitive-load reviewers "
+            "examining representative pages.*"
+        )
+        lines.append("")
+        for insight in insights:
+            if not isinstance(insight, dict):
+                continue
+            agents = ", ".join(insight.get("agent_ids", []))
+            confidence = insight.get("confidence", 0.0)
+            lines.append("### {0}".format(insight.get("target_text", "General")))
+            lines.append("")
+            lines.append("- **Category:** {0}".format(insight.get("category", "general")))
+            lines.append("- **Reviewers:** {0}".format(agents))
+            lines.append("- **Confidence:** {0:.0%}".format(confidence))
+            issue = insight.get("issue", "")
+            if issue:
+                lines.append("- **Issue:** {0}".format(issue))
+            change = insight.get("suggested_change", "")
+            if change:
+                lines.append("- **Suggested Change:** {0}".format(change))
+            page = insight.get("page_url", "")
+            if page:
+                lines.append("- **Page:** {0}".format(page))
+            lines.append("")
+
+    rewrites = data.get("rewrite_suggestions", [])
+    if rewrites:
+        lines.append("## Recommended Copy Changes")
+        lines.append("")
+        lines.append("*These suggestions come from a semantic and inclusive copywriter review.*")
+        lines.append("")
+        lines.append("| Location | Current Text | Proposed Text | Rationale |")
+        lines.append("|----------|-------------|---------------|-----------|")
+        for rewrite in rewrites:
+            if not isinstance(rewrite, dict):
+                continue
+            location = _md_cell(rewrite.get("location", ""))
+            current = _md_cell(rewrite.get("current_text", ""))
+            proposed = _md_cell(rewrite.get("proposed_text", ""))
+            rationale = _md_cell(rewrite.get("rationale", ""))
+            lines.append("| {0} | {1} | {2} | {3} |".format(location, current, proposed, rationale))
+        lines.append("")
+
+    lines.append("---")
+    lines.append("")
+    lines.append("*This report was generated by wcag-auditor with AI analysis via OpenRouter.*")
+    lines.append("*Raw findings: {0}*".format(raw_report_name))
+    lines.append("")
+
+    return "\n".join(lines)
