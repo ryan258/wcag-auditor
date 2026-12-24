@@ -5,7 +5,18 @@ This file records completed work. The active future plan lives in
 
 ## Unreleased
 
-### Review corrections — implementation awaiting local regression results
+### Harmony, truthfulness, and deterministic coverage
+
+- Added canonical WCAG 2.2 Level A/AA metadata and official W3C Understanding URLs (`wcag_auditor.wcag_data`) across Markdown, HTML, and SARIF outputs.
+- Aligned `coverage_type` across all rules (`automated`, `partial-heuristic`, `needs-review-only`), fixed VPAT conformance claims (no longer claiming `Supports` for review-only/heuristic rules, properly emitting `Not Applicable`, and escaping Markdown table cells), and regenerated `docs/coverage.md`.
+- Fixed SARIF 2.1.0 `helpUri`, `kind: "review"` / `level: "note"` for manual reviews, and `partialFingerprints`.
+- Rebuilt the HTML report for WCAG 2.2 AA compliance (skip link, `<header>`/`<nav>`/`<main>` landmarks, AA+ badge contrast, zero `<script>` tags, 320px reflow) with an automated Playwright self-audit test.
+- Added 6 deterministic WCAG 2.2 rules (`heading-structure`, `viewport-zoom`, `table-and-fieldset-structure`, `label-in-name`, `aria-hidden-focus`, `duplicate-referenced-ids`) and BCP 47 `<html lang>` validation, bringing coverage to 40 active rules.
+- Refactored core, alt-text, and ARIA validation rules into single-pass in-page scans, cached `page.title()` once per page, and centralized `compute_fingerprint` and `STABLE_SELECTOR_JS`.
+- Added `--format`, `--output`, `--storage-state`, `--max-findings-per-rule`, and `--fail-on` parity to `check`, and scope/auth options to `summary`.
+- Moved `render_executive_markdown` to `reporter.py`, moved `logging.basicConfig` out of `auditor.py` import time, resolved all `mypy` and `flake8` errors, removed unused `urllib3`, and added GitHub Actions CI.
+
+### Review corrections
 
 - Preserve complete contrast outcomes before per-bucket evidence caps; record uncapped rule counts.
 - Reject partial execution, rule failures, and truncated evidence for CI success and baseline replacement.

@@ -6,14 +6,13 @@ This document contains only forward-looking themes. Completed work is recorded i
 
 ## Next: trustworthy coverage
 
-- Add high-signal rules for heading structure, viewport zoom, and focusable content hidden from the accessibility tree.
+- Expand responsive and behavioral coverage: reflow (1.4.10), non-text contrast (1.4.11), text spacing (1.4.12), orientation (1.3.4), and consistent help (3.2.6).
 
 ## Next: professional deliverables
 
-- Add screenshots and an accessible, interactive self-contained HTML report.
-- Link report findings to W3C Understanding and technique material.
+- Add opt-in annotated element screenshots (`--screenshots`) linked from HTML and Markdown reports.
+- Add client-side filtering/sorting/grouping to the self-audited WCAG 2.2 AA HTML report and surface W3C Technique IDs alongside Understanding links.
 - Complete remaining authenticated-audit options and sitemap seeding.
-- Consolidate reporter data into one intermediate report model before expanding formats further.
 
 ## Later: differentiated assessment
 

@@ -1,7 +1,7 @@
 # State
 
 - Global constant state: `wcag_auditor.__version__`, `wcag_auditor.__author__`.
-- Global host state: `wcag_auditor.auditor` configures root logging at import; `wcag_auditor.cli` instantiates one module-level `Console()`.
+- Global host state: `wcag_auditor.cli` configures root logging in `cli()` and instantiates one module-level `Console()`.
 - Auditor instance state: `base_url`, `max_depth`, `max_pages`, `timeout`, `user_agent`, `sample_strategy`, `base_domain`, `scheme`, `visited_urls`, `results`, `sampled_templates`, `wcag_rules`.
 - User-pass runner state: resolved config, OpenRouter client, and per-run local findings only; no persistent cache or cross-run memory.
 - Reporter instance state: `results` reference only; treat it as read-only input.

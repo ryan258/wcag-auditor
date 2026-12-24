@@ -5,7 +5,7 @@ A command-line tool that audits websites for WCAG 2.2 compliance and generates a
 ## Features
 
 - Crawls a website and checks pages for WCAG 2.2 violations using a real headless browser (Playwright)
-- **34 active rules** spanning all four WCAG 2.2 POUR categories (Perceivable, Operable, Understandable, Robust)
+- **40 active rules** spanning all four WCAG 2.2 POUR categories (Perceivable, Operable, Understandable, Robust)
 - Emits a dedicated **Needs Manual Review** bucket for criteria that require human judgment before certification
 - Offers an optional **Synthetic User Pass** that runs OpenRouter-backed reviewers on representative pages and proposes semantic/inclusive rewrite suggestions
 - Generates detailed reports with specific fix recommendations
@@ -18,10 +18,10 @@ A command-line tool that audits websites for WCAG 2.2 compliance and generates a
 
 | Category | Rules | WCAG Criteria |
 |---|---|---|
-| **Perceivable** | Alt text, captions, audio description review, landmarks, reading sequence, contrast minimum, focus indicators, language-of-parts review | 1.1.1, 1.2.2, 1.2.5, 1.3.1, 1.3.2, 1.4.3, 2.4.7, 3.1.2 |
-| **Operable** | Keyboard accessibility, keyboard trap review, enough time controls, skip links, iframe titles, link purpose, focus not obscured, pointer gestures/cancellation, dragging alternatives, target size | 2.1.1, 2.1.2, 2.2.2, 2.4.1, 2.4.4, 2.4.11, 2.5.1, 2.5.2, 2.5.7, 2.5.8 |
+| **Perceivable** | Alt text, captions, audio description review, landmarks, reading sequence, heading structure, viewport zoom, tables & fieldsets, contrast minimum, focus indicators, language-of-parts review | 1.1.1, 1.2.2, 1.2.5, 1.3.1, 1.3.2, 1.4.3, 1.4.4, 2.4.7, 3.1.2 |
+| **Operable** | Keyboard accessibility, keyboard trap review, enough time controls, skip links & iframe titles, link purpose, focus not obscured, pointer gestures/cancellation, label in name, dragging alternatives, target size | 2.1.1, 2.1.2, 2.2.2, 2.4.1, 2.4.4, 2.4.11, 2.5.1, 2.5.2, 2.5.3, 2.5.7, 2.5.8 |
 | **Understandable** | Predictable navigation, input error identification, labels/instructions, error suggestions, required indicators, redundant entry review, accessible authentication review, input purpose | 3.2.2, 3.3.1, 3.3.2, 3.3.3, 3.3.7, 3.3.8, 1.3.5 |
-| **Robust** | Expanded ARIA validation, IDREF checks, status messages / live regions | 4.1.2, 4.1.3 |
+| **Robust** | Expanded ARIA validation, IDREF checks, aria-hidden focus traps, duplicate referenced IDs, status messages / live regions | 1.3.1, 4.1.2, 4.1.3 |
 | **Core** | Missing labels, missing lang, empty links, empty buttons, missing title, autofocus | Various Level A |
 
 > **Note:** The auditor now mixes hard failures with **Needs Manual Review** findings. Treat the output as audit evidence that requires human validation before conformance claims.
@@ -60,8 +60,8 @@ included wrapper script:
 # Generate a summary report
 ./run.sh summary https://example.com
 
-# Check a single page
-./run.sh check https://example.com/page
+# Check a single page (supports --format, --output, --fail-on, --storage-state)
+./run.sh check https://example.com/page --format json --output page.json
 ```
 
 If you prefer to skip the wrapper script, run the CLI directly with `uv`:
@@ -85,14 +85,16 @@ WCAG_USER_PASS_DEFAULT_MODEL=openrouter/your-default-model
 WCAG_USER_PASS_SCREEN_READER_MODEL=openrouter/your-screen-reader-model
 WCAG_USER_PASS_COGNITIVE_MODEL=openrouter/your-cognitive-model
 WCAG_USER_PASS_COPYWRITER_MODEL=openrouter/your-copywriter-model
+WCAG_USER_PASS_EXECUTIVE_MODEL=openrouter/your-executive-model
 WCAG_USER_PASS_MAX_PAGES=8
 ```
 
-The user-pass currently runs three agents:
+The user-pass currently runs four agents:
 
 - `screen_reader`: synthetic semantic/navigation reviewer
 - `cognitive`: synthetic clarity/plain-language reviewer
 - `copywriter`: semantic and inclusive SEO rewrite suggester
+- `executive_writer`: executive compliance summary and prioritized action plan generator
 
 ## Development
 
@@ -103,8 +105,10 @@ uv sync --extra dev
 # Run tests
 uv run pytest
 
-# Run linting
-uv run flake8
+# Run architecture boundary checks, linting, and type checks
+uv run lint-imports
+uv run flake8 wcag_auditor tests
+uv run mypy wcag_auditor
 ```
 
 ## License

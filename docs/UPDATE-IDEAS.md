@@ -1,6 +1,6 @@
 # UPDATE-IDEAS — Next Improvements for wcag-auditor
 
-This is the active backlog as of 2026-07-11. Completed roadmap work and implementation tranches are recorded in
+This is the active backlog as of 2026-12-24. Completed roadmap work and implementation tranches are recorded in
 [CHANGELOG.md](../CHANGELOG.md). The operating principle remains: improve the trustworthiness and
 workflow fit of findings before adding broad new coverage.
 
@@ -13,16 +13,11 @@ Effort tags: S = hours, M = days, L = a week or more.
 Add an opt-in `--screenshots` flow, deduped and capped per rule/page. Save locator or bounded-box
 evidence as report assets and link it from HTML and Markdown. **Effort: M**
 
-### 1.3 Accessible interactive HTML report
+### 1.3 Interactive client-side HTML report enhancements
 
-Build a self-contained report with filters, sorting, rule groups, and finding details. It must work
-from disk, require no CDN, and meet the same accessibility standard it reports on. **Effort: M–L**
-
-### 1.6 W3C Understanding and technique links
-
-Add static criterion-to-Understanding URLs and optional technique IDs to the report model, then render
-them in all human-readable formats. **Effort: S**
-
+The HTML report now meets WCAG 2.2 AA contrast and landmark checks with W3C Understanding links and
+zero CDN/script dependencies. Next: add client-side filtering/sorting/grouping while preserving
+self-audited WCAG compliance. **Effort: M**
 
 ### 1.8 Finish crawl controls
 
@@ -31,18 +26,12 @@ the intended fail-open behavior when robots.txt cannot be read. **Effort: S**
 
 ## P2 — Coverage expansion
 
-### 2.1 High-value, deterministic rules
+### 2.1 Remaining responsive & behavioral rules
 
-Implement this batch in order:
-
-1. Heading structure: missing/empty `h1`, skipped heading levels, and review-only multiple `h1`.
-2. Viewport zoom: `user-scalable=no` and `maximum-scale < 2`.
-3. Focusable content inside `aria-hidden=true`.
-4. Duplicate IDs referenced by labels or ARIA IDREFs.
-5. Table headers and labelled radio/checkbox groups.
-
-Then consider reflow, consistent help, non-text contrast, orientation, and text-spacing survival.
-**Effort: S each; M–L for the full batch**
+The core deterministic batch (heading structure, viewport zoom, focusable content in `aria-hidden`,
+duplicate referenced IDs, table headers/fieldsets, valid `lang`, and Label in Name) is now shipped.
+Next candidates: reflow (1.4.10), consistent help (3.2.6), non-text contrast (1.4.11), orientation
+(1.3.4), and text-spacing survival (1.4.12). **Effort: M**
 
 ### 2.2 Keyboard-navigation walk
 
@@ -69,18 +58,13 @@ engine, and deduplicate using criterion and element identity. **Effort: M**
 
 ## P4 — Engineering health
 
-1. Consolidate reporter inputs into one intermediate report model before further report expansion. **M**
-2. Replace per-element Playwright round trips with single in-page scans where practical. **M**
-3. Add bounded parallel page auditing after rule scans are efficient. **M**
-4. Make `check` honor `--format` and `--output`; unify report save/slug logic. **S**
-5. Add page-level progress rather than a single spinner. **S**
-6. Version the JSON output schema. **S**
-7. Align Python support and remove unused runtime dependencies. **S**
-8. Summarize audio-description review findings to keep the review queue high-signal. **S**
+1. Add bounded parallel page auditing. **M**
+2. Add page-level progress rather than a single spinner. **S**
+3. Summarize audio-description review findings to keep the review queue high-signal. **S**
 
 ## Recommended sequence
 
-1. Consolidate the reporter model, then deliver screenshots, report links, sitemap support, and the accessible HTML report.
-2. Add the small deterministic coverage batch.
-3. Build keyboard walk and optional axe-core execution.
-4. Add configuration, multi-context, diffs, and intelligence features.
+1. Deliver `--screenshots`, sitemap seeding, and interactive filters on the WCAG 2.2 AA HTML report.
+2. Add responsive/behavioral rules (reflow, non-text contrast, text spacing) and bounded keyboard walk.
+3. Add optional `axe-core` execution (`--engine native|axe|both`) and computed accessible-name alignment.
+4. Add `.wcag-auditor.toml`, multi-context runs, run-to-run diffs, and grounded synthetic-user findings.
