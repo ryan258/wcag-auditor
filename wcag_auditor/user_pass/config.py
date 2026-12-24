@@ -68,7 +68,7 @@ def _read_env_file(path: str) -> Dict[str, str]:
 
 def _int_from_env(env: Dict[str, str], key: str, default: int) -> int:
     value = env.get(key)
-    if value in (None, ""):
+    if value is None or value == "":
         return default
     try:
         parsed = int(value)
@@ -108,9 +108,13 @@ def load_user_pass_config(env_file: str = ".env") -> UserPassConfig:
             )
         )
 
+    resolved_models: Dict[str, str] = {
+        agent_id: model for agent_id, model in models.items() if model is not None
+    }
+
     return UserPassConfig(
         api_key=api_key,
-        models=models,
+        models=resolved_models,
         max_pages=_int_from_env(env, "WCAG_USER_PASS_MAX_PAGES", 8),
         timeout_seconds=_int_from_env(env, "WCAG_USER_PASS_TIMEOUT_SECONDS", 60),
         base_url=env.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),

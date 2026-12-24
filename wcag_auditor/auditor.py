@@ -13,13 +13,13 @@ from playwright.sync_api import Page, sync_playwright
 
 from wcag_auditor import DEFAULT_USER_AGENT
 from wcag_auditor.remediation import get_default_remediation_code
+from wcag_auditor.report_model import compute_fingerprint
 from wcag_auditor.rules import AbstractRule
 from wcag_auditor.rules.core_rules import get_core_rules
 from wcag_auditor.rules.helpers import describe_element, selector_for_html_snippet
+from wcag_auditor.rules.operable_rules import FocusNotObscuredRule
+from wcag_auditor.rules.perceivable_rules import ContrastMinimumRule
 
-
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 
@@ -320,7 +320,9 @@ class Auditor:
                     nav_links: navLinks,
                     route_candidates: routeCandidates,
                     form_count: document.querySelectorAll('form').length,
+                    form_control_count: document.querySelectorAll('input:not([type="hidden"]), select, textarea').length,
                     video_count: document.querySelectorAll('video').length,
+                    audio_count: document.querySelectorAll('audio').length,
                     headings: headings,
                     landmarks: landmarks,
                     link_labels: link_labels,
@@ -361,19 +363,25 @@ class Auditor:
                 navigation_signatures.setdefault(signature, []).append(insight["url"])
 
         if len(navigation_signatures) > 1:
-            findings["manual_reviews"].append(
-                {
-                    "rule": "consistent-navigation",
-                    "wcag": "3.2.3",
-                    "level": "AA",
-                    "impact": "moderate",
-                    "description": "Primary navigation should remain consistent across sampled pages",
-                    "finding_type": "needs_review",
-                    "element": "<site navigation>",
-                    "message": "Primary navigation labels or order differ across sampled pages",
-                    "suggestion": "Review the representative sample to confirm navigation stays consistent for repeated UI.",
-                }
+            site_finding: Dict[str, Any] = {
+                "rule": "consistent-navigation",
+                "wcag": "3.2.3",
+                "level": "AA",
+                "impact": "moderate",
+                "description": "Primary navigation should remain consistent across sampled pages",
+                "finding_type": "needs_review",
+                "page_url": self.base_url,
+                "page_template": "/",
+                "selector": "nav",
+                "element": "<site navigation>",
+                "message": "Primary navigation labels or order differ across sampled pages",
+                "suggestion": "Review the representative sample to confirm navigation stays consistent for repeated UI.",
+            }
+            site_finding["fingerprint"] = compute_fingerprint(site_finding)
+            site_finding["finding_id"] = (
+                f"finding-{hashlib.sha256(f'{self.base_url}:consistent-navigation'.encode('utf-8')).hexdigest()[:12]}"
             )
+            findings["manual_reviews"].append(site_finding)
 
         return findings
 
@@ -416,12 +424,13 @@ class Auditor:
         passed: List[Dict[str, Any]] = []
         manual_reviews: List[Dict[str, Any]] = []
         page_insights = self._collect_page_insights(page, url)
+        page_title = page.title()
         rule_outcomes = []
 
         for rule in self.wcag_rules:
             try:
                 meta = rule.metadata
-                if meta.id in {"contrast-minimum", "focus-not-obscured"}:
+                if isinstance(rule, (ContrastMinimumRule, FocusNotObscuredRule)):
                     rule_findings = rule.evaluate(page, cap=None)
                 else:
                     rule_findings = rule.evaluate(page)
@@ -476,13 +485,13 @@ class Auditor:
                             if k not in finding or (k == "element" and finding[k] == "Unknown"):
                                 finding[k] = v
 
-                        title = page.title()
                         template = page_insights.get("template", "/")
                         selector_str = finding.get("selector") or "unknown"
                         element_str = str(finding.get("element", ""))[:80]
 
-                        fp_key = f"{meta.id}:{template}:{selector_str}"
-                        fingerprint = hashlib.sha256(fp_key.encode("utf-8")).hexdigest()
+                        fingerprint = compute_fingerprint(
+                            {"rule": meta.id, "page_template": template, "selector": selector_str}
+                        )
 
                         curr_count = len(violations) + len(manual_reviews) + 1
                         occ_key = f"{url}:{meta.id}:{selector_str}:{element_str}:{curr_count}"
@@ -497,7 +506,7 @@ class Auditor:
                             "impact": meta.impact,
                             "description": meta.description,
                             "page_url": url,
-                            "page_title": title if title else "No title",
+                            "page_title": page_title if page_title else "No title",
                             "page_template": template,
                             **finding,
                         }
@@ -513,9 +522,13 @@ class Auditor:
                 else:
                     applicability = getattr(meta, "applicability", "page")
                     is_applicable = True
-                    if applicability in {"video", "media"} and page_insights.get("video_count", 0) == 0:
+                    if applicability in {"video", "media"} and (
+                        page_insights.get("video_count", 0) == 0 and page_insights.get("audio_count", 0) == 0
+                    ):
                         is_applicable = False
-                    elif applicability == "form" and page_insights.get("form_count", 0) == 0:
+                    elif applicability == "form" and (
+                        page_insights.get("form_count", 0) == 0 and page_insights.get("form_control_count", 0) == 0
+                    ):
                         is_applicable = False
 
                     rule_outcomes.append({
@@ -532,7 +545,7 @@ class Auditor:
                             "status": "passed" if is_applicable else "not_applicable",
                             "applicable": is_applicable,
                             "page_url": url,
-                            "page_title": page.title(),
+                            "page_title": page_title,
                         }
                     )
             except Exception as exc:
@@ -547,14 +560,13 @@ class Auditor:
                     }
                 )
 
-        title = page.title()
         return AuditResult(
             url=url,
             violations=violations,
             warnings=warnings,
             passed=passed,
             manual_reviews=manual_reviews,
-            page_title=title if title else "No title",
+            page_title=page_title if page_title else "No title",
             timestamp=time.strftime("%Y-%m-%d %H:%M:%S"),
             page_insights=page_insights,
             rule_outcomes=rule_outcomes,
@@ -600,7 +612,7 @@ class Auditor:
                 logger.warning("Could not read robots.txt from %s: %s", self.robots_url, exc)
 
         self.visited_urls = set()
-        self.results: List[AuditResult] = []
+        self.results = []
         self.sampled_templates = set()
 
         if not self._should_visit(self.base_url):
@@ -628,10 +640,13 @@ class Auditor:
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(headless=True)
-                context_args = {"user_agent": self.user_agent}
                 if self.storage_state:
-                    context_args["storage_state"] = self.storage_state
-                context = browser.new_context(**context_args)
+                    context = browser.new_context(
+                        user_agent=self.user_agent,
+                        storage_state=self.storage_state,
+                    )
+                else:
+                    context = browser.new_context(user_agent=self.user_agent)
                 page = context.new_page()
 
                 try:
