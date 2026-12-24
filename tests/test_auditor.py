@@ -1,6 +1,5 @@
 """Tests for the auditor module and rules."""
-import pytest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 from wcag_auditor.auditor import Auditor
 from wcag_auditor.rules.core_rules import (
     MissingLabelsRule, MissingLangRule,

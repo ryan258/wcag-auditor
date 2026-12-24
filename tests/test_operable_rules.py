@@ -1,4 +1,3 @@
-import pytest
 from wcag_auditor.rules.operable_rules import (
     KeyboardAccessibilityRule,
     KeyboardTrapRule,

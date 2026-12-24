@@ -427,7 +427,6 @@ def test_cli_review_export_merge(tmp_path):
     assert csv_file.exists()
 
     # Update CSV with verdict
-    lines = []
     with open(csv_file, "r") as f:
         reader = csv.reader(f)
         header = next(reader)

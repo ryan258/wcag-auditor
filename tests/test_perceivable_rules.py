@@ -1,4 +1,3 @@
-import pytest
 from wcag_auditor.rules.perceivable_rules import (
     ComplexAltTextRule, TimeBasedMediaRule, AdaptableLandmarksRule,
     AdaptableReadingSeqRule, AudioDescriptionRule, ContrastMinimumRule,

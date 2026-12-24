@@ -1,4 +1,3 @@
-import pytest
 from wcag_auditor.rules.understandable_rules import (
     PredictableNavigationRule,
     InputAssistanceRule,

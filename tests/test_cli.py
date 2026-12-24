@@ -1,5 +1,4 @@
 """Tests for the CLI module."""
-import pytest
 from click.testing import CliRunner
 from wcag_auditor.cli import cli
 from unittest.mock import patch, MagicMock

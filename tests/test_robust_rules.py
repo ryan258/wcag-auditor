@@ -1,4 +1,3 @@
-import pytest
 from wcag_auditor.rules.robust_rules import (
     ARIAValidationRule, StatusMessagesRule
 )

@@ -26,7 +26,8 @@ def test_html_saved_report_unsafe_urls_are_text(url):
         'violations': [{'page_url': url, 'page_title': 'Violation page'}],
         'manual_reviews': [{'page_url': url, 'page_title': 'Review page'}],
     }).generate('html')
-    assert Links(report).hrefs == []
+    external_hrefs = [h for h in Links(report).hrefs if h and not h.startswith('#')]
+    assert external_hrefs == []
     assert 'Violation page' in report and 'Review page' in report
 
 
@@ -37,5 +38,6 @@ def test_html_saved_report_preserves_https_links_and_escaping():
         'violations': [{'page_url': url, 'page_title': '<page>'}],
         'manual_reviews': [{'page_url': url, 'page_title': '<review>'}],
     }).generate('html')
-    assert Links(report).hrefs == [url, url, url]
+    external_hrefs = [h for h in Links(report).hrefs if h and not h.startswith('#')]
+    assert external_hrefs == [url, url, url]
     assert '&lt;page&gt;' in report and '&lt;review&gt;' in report

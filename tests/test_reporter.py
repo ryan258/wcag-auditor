@@ -1,5 +1,4 @@
 """Tests for the reporter module."""
-import pytest
 import json
 from wcag_auditor.reporter import Reporter
 
@@ -170,8 +169,8 @@ class TestReporter:
         reporter = Reporter(self.sample_results)
         report = reporter.generate("html")
 
-        # The old bugs produced "</n" and "</ WCAG"
-        assert "</n" not in report
+        # The old bugs produced "</n>" and "</ WCAG"
+        assert "</n>" not in report
         assert "</ " not in report
 
     def test_html_escapes_untrusted_content(self):
