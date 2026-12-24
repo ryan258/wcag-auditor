@@ -165,6 +165,7 @@ class ErrorSuggestionRule(AbstractRule):
             level="AA",
             impact="moderate",
             applicability="form",
+            coverage_type="partial-heuristic",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -224,6 +225,7 @@ class RequiredFieldIndicatorsRule(AbstractRule):
             level="A",
             impact="moderate",
             applicability="form",
+            coverage_type="partial-heuristic",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -273,6 +275,7 @@ class RedundantEntryRule(AbstractRule):
             level="A",
             impact="moderate",
             applicability="form",
+            coverage_type="needs-review-only",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -341,6 +344,7 @@ class AccessibleAuthenticationRule(AbstractRule):
             level="AA",
             impact="serious",
             applicability="form",
+            coverage_type="partial-heuristic",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -424,6 +428,7 @@ class IdentifyInputPurposeRule(AbstractRule):
             level="AA",
             impact="moderate",
             applicability="form",
+            coverage_type="partial-heuristic",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:

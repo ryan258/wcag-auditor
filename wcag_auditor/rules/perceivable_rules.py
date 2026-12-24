@@ -3,7 +3,12 @@ from typing import Any, Dict, List, Optional
 from playwright.sync_api import Page
 
 from . import AbstractRule, RuleMetadata
-from .helpers import build_finding, collect_focus_indicator_findings, locator_html
+from .helpers import (
+    STABLE_SELECTOR_JS,
+    build_finding,
+    collect_focus_indicator_findings,
+    locator_html,
+)
 
 
 class ComplexAltTextRule(AbstractRule):
@@ -19,56 +24,67 @@ class ComplexAltTextRule(AbstractRule):
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
-        violations = []
-        locators = page.locator("img, svg, [role='img']").all()
-        for loc in locators:
-            tag_name = loc.evaluate("el => el.tagName.toLowerCase()")
-            role = loc.get_attribute("role")
-
-            if role in {"presentation", "none"}:
-                continue
-
-            is_hidden = loc.evaluate("""el => {
-                return (
-                    el.getAttribute('aria-hidden') === 'true' ||
-                    Boolean(el.closest('[aria-hidden="true"]'))
-                );
-            }""")
-            if is_hidden:
-                continue
-
-            has_alt = False
-            if tag_name == "img":
-                has_alt = loc.evaluate("el => el.hasAttribute('alt')")
-
-            if not has_alt:
-                has_alt = loc.evaluate("""el => {
-                        if (el.hasAttribute('aria-label') && el.getAttribute('aria-label').trim().length > 0) return true;
-                        if (el.hasAttribute('aria-labelledby')) return true;
-                        if (el.tagName.toLowerCase() === 'svg') {
-                            const title = el.querySelector('title');
-                            if (title && title.textContent.trim().length > 0) return true;
+        return page.evaluate(
+            "() => {\n"
+            + STABLE_SELECTOR_JS
+            + """
+                const findings = [];
+                const elements = document.querySelectorAll('img, svg, [role="img"]');
+                for (const el of elements) {
+                    const tagName = el.tagName.toLowerCase();
+                    const role = el.getAttribute('role');
+                    if (role === 'presentation' || role === 'none') continue;
+                    if (el.getAttribute('aria-hidden') === 'true' || Boolean(el.closest('[aria-hidden="true"]'))) {
+                        continue;
+                    }
+                    if (tagName === 'svg' && role !== 'img') {
+                        const control = el.closest('a[href], button');
+                        if (control) {
+                            const text = (control.textContent || '').trim();
+                            const ariaLabel = (control.getAttribute('aria-label') || '').trim();
+                            if (text.length > 0 || ariaLabel.length > 0) continue;
                         }
-                        if (el.hasAttribute('title') && el.getAttribute('title').trim().length > 0) return true;
-                        return false;
-                    }""")
+                    }
 
-            if not has_alt:
-                violations.append(
-                    build_finding(
-                        element=locator_html(loc),
-                        message="Image/Graphic missing text alternatives",
-                        suggestion=(
-                            "Add alt text, aria-label, aria-labelledby, or mark purely decorative graphics "
-                            "with role='presentation'."
-                        ),
-                        remediation_code=(
-                            '<img src="example.jpg" alt="Describe the meaningful content">\n'
-                            '<svg role="img" aria-label="Meaningful icon"></svg>'
-                        ),
-                    )
-                )
-        return violations
+                    let hasAlt = tagName === 'img' && el.hasAttribute('alt');
+                    if (!hasAlt) {
+                        if ((el.getAttribute('aria-label') || '').trim().length > 0) {
+                            hasAlt = true;
+                        } else if (el.hasAttribute('aria-labelledby')) {
+                            const ids = (el.getAttribute('aria-labelledby') || '').trim().split(/\\s+/);
+                            hasAlt = ids.some(id => {
+                                const target = document.getElementById(id);
+                                return target && (target.textContent || target.innerText || '').trim().length > 0;
+                            });
+                        } else if (tagName === 'svg') {
+                            const title = el.querySelector('title');
+                            if (title && (title.textContent || '').trim().length > 0) hasAlt = true;
+                        }
+                        if (!hasAlt && (el.getAttribute('title') || '').trim().length > 0) {
+                            hasAlt = true;
+                        }
+                    }
+
+                    if (!hasAlt) {
+                        const html = el.outerHTML || `<${tagName}>`;
+                        findings.push({
+                            element: html.length > 140 ? `${html.slice(0, 140)}...` : html,
+                            selector: getStableSelector(el),
+                            message: 'Image/Graphic missing text alternatives',
+                            suggestion: (
+                                "Add alt text, aria-label, aria-labelledby, or mark purely decorative graphics "
+                                + "with role='presentation'."
+                            ),
+                            remediation_code: (
+                                '<img src="example.jpg" alt="Describe the meaningful content">\\n'
+                                + '<svg role="img" aria-label="Meaningful icon"></svg>'
+                            ),
+                        });
+                    }
+                }
+                return findings;
+            }"""
+        )
 
 
 class TimeBasedMediaRule(AbstractRule):
@@ -81,6 +97,7 @@ class TimeBasedMediaRule(AbstractRule):
             level="A",
             impact="serious",
             applicability="media",
+            coverage_type="needs-review-only",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -150,6 +167,7 @@ class AudioDescriptionRule(AbstractRule):
             level="AA",
             impact="serious",
             applicability="media",
+            coverage_type="needs-review-only",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -248,7 +266,10 @@ class ContrastMinimumRule(AbstractRule):
         )
 
     def evaluate(self, page: Page, cap: Optional[int] = 20) -> List[Dict[str, Any]]:
-        findings = page.evaluate("""() => {
+        findings = page.evaluate(
+            "() => {\n"
+            + STABLE_SELECTOR_JS
+            + """
                 const selector = [
                     'p', 'span', 'a[href]', 'button', 'label', 'li', 'td', 'th',
                     'input', 'textarea', 'select', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'
@@ -333,97 +354,6 @@ class ContrastMinimumRule(AbstractRule):
                         return (el.value || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '').trim();
                     }
                     return (el.innerText || el.textContent || '').trim();
-                };
-
-                const getStableSelector = (element) => {
-                    const testIdAttrs = ['data-testid', 'data-test-id', 'data-test', 'data-qa'];
-                    const isUnique = (sel) => {
-                        try {
-                            return document.querySelectorAll(sel).length === 1;
-                        } catch (e) {
-                            return false;
-                        }
-                    };
-
-                    for (const attr of testIdAttrs) {
-                        if (element.hasAttribute(attr)) {
-                            const val = element.getAttribute(attr);
-                            if (val) {
-                                const sel = `[${attr}="${CSS.escape(val)}"]`;
-                                if (isUnique(sel)) return sel;
-                            }
-                        }
-                    }
-
-                    if (element.id) {
-                        const sel = `#${CSS.escape(element.id)}`;
-                        if (isUnique(sel)) return sel;
-                    }
-
-                    const path = [];
-                    let current = element;
-                    while (current && current.nodeType === Node.ELEMENT_NODE) {
-                        let tag = current.tagName.toLowerCase();
-                        let hasUniqueAttr = false;
-
-                        for (const attr of testIdAttrs) {
-                            if (current.hasAttribute(attr)) {
-                                const val = current.getAttribute(attr);
-                                if (val) {
-                                    tag += `[${attr}="${CSS.escape(val)}"]`;
-                                    hasUniqueAttr = true;
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (!hasUniqueAttr && current.id) {
-                            tag += `#${CSS.escape(current.id)}`;
-                            hasUniqueAttr = true;
-                        }
-
-                        if (hasUniqueAttr) {
-                            path.unshift(tag);
-                            const fullSel = path.join(' > ');
-                            if (isUnique(fullSel)) {
-                                return fullSel;
-                            }
-                        } else {
-                            let sibling = current;
-                            let nth = 1;
-                            while (sibling.previousElementSibling) {
-                                sibling = sibling.previousElementSibling;
-                                if (sibling.tagName === current.tagName) {
-                                    nth++;
-                                }
-                            }
-
-                            let hasSameTagSiblings = false;
-                            let sib = current.nextElementSibling;
-                            while (sib) {
-                                if (sib.tagName === current.tagName) {
-                                    hasSameTagSiblings = true;
-                                    break;
-                                }
-                                sib = sib.nextElementSibling;
-                            }
-                            sib = current.previousElementSibling;
-                            while (sib) {
-                                if (sib.tagName === current.tagName) {
-                                    hasSameTagSiblings = true;
-                                    break;
-                                }
-                                sib = sib.previousElementSibling;
-                            }
-
-                            if (hasSameTagSiblings) {
-                                tag += `:nth-of-type(${nth})`;
-                            }
-                            path.unshift(tag);
-                        }
-                        current = current.parentElement;
-                    }
-                    return path.join(' > ');
                 };
 
                 const hasPositionedOverlap = el => {
@@ -594,6 +524,7 @@ class InlineLanguageChangeRule(AbstractRule):
             level="AA",
             impact="moderate",
             applicability="content",
+            coverage_type="partial-heuristic",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -630,3 +561,200 @@ class InlineLanguageChangeRule(AbstractRule):
                     return [];
                 });
             }""")
+
+
+class HeadingStructureRule(AbstractRule):
+    @property
+    def metadata(self) -> RuleMetadata:
+        return RuleMetadata(
+            id="heading-structure",
+            description="Headings must be non-empty, follow a logical hierarchy, and include an H1",
+            wcag_criterion="1.3.1",
+            level="A",
+            impact="moderate",
+            applicability="page",
+            coverage_type="automated",
+        )
+
+    def evaluate(self, page: Page) -> List[Dict[str, Any]]:
+        return page.evaluate(
+            "() => {\n"
+            + STABLE_SELECTOR_JS
+            + """
+                const headings = Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6'));
+                const findings = [];
+                const bodyText = (document.body?.innerText || document.body?.textContent || '').trim();
+
+                if (headings.length > 0 && !document.querySelector('h1')) {
+                    findings.push({
+                        element: '<body>',
+                        selector: 'body',
+                        message: 'Page contains headings but is missing a top-level <h1> heading',
+                        suggestion: 'Add a single descriptive <h1> heading for the main page topic.',
+                        remediation_code: '<h1>Main Page Title</h1>',
+                    });
+                } else if (headings.length === 0 && bodyText.length > 200) {
+                    findings.push({
+                        element: '<body>',
+                        selector: 'body',
+                        message: 'Content page has no heading elements (<h1>-<h6>)',
+                        suggestion: 'Structure page sections with semantic headings starting at <h1>.',
+                        remediation_code: '<h1>Main Page Title</h1>',
+                    });
+                }
+
+                let prevLevel = 0;
+                for (const h of headings) {
+                    const level = Number.parseInt(h.tagName.slice(1), 10);
+                    const style = window.getComputedStyle(h);
+                    if (style.display === 'none' || style.visibility === 'hidden') continue;
+                    const text = (
+                        h.textContent || h.getAttribute('aria-label') || ''
+                    ).trim();
+                    const html = h.outerHTML || `<h${level}>`;
+                    const snippet = html.length > 140 ? `${html.slice(0, 140)}...` : html;
+
+                    if (!text) {
+                        findings.push({
+                            element: snippet,
+                            selector: getStableSelector(h),
+                            message: `Heading <h${level}> is empty`,
+                            suggestion: 'Provide meaningful heading text or remove the empty heading element.',
+                            remediation_code: `<h${level}>Section heading</h${level}>`,
+                        });
+                    }
+
+                    if (prevLevel > 0 && level > prevLevel + 1) {
+                        findings.push({
+                            element: snippet,
+                            selector: getStableSelector(h),
+                            message: `Skipped heading level: <h${level}> follows <h${prevLevel}>`,
+                            suggestion: `Use <h${prevLevel + 1}> instead of skipping directly to <h${level}>.`,
+                            remediation_code: `<h${prevLevel + 1}>Subsection heading</h${prevLevel + 1}>`,
+                        });
+                    }
+                    prevLevel = level;
+                }
+                return findings;
+            }"""
+        )
+
+
+class ViewportZoomRule(AbstractRule):
+    @property
+    def metadata(self) -> RuleMetadata:
+        return RuleMetadata(
+            id="viewport-zoom",
+            description="Viewport meta tag must not disable or overly restrict user pinch-to-zoom",
+            wcag_criterion="1.4.4",
+            level="AA",
+            impact="serious",
+            applicability="page",
+            coverage_type="automated",
+        )
+
+    def evaluate(self, page: Page) -> List[Dict[str, Any]]:
+        return page.evaluate("""() => {
+                const findings = [];
+                for (const meta of document.querySelectorAll('meta[name="viewport" i]')) {
+                    const content = (meta.getAttribute('content') || '').toLowerCase();
+                    const parts = Object.fromEntries(
+                        content
+                            .split(/[,;]+/)
+                            .map(p => p.trim().split('=').map(s => s.trim()))
+                            .filter(pair => pair.length === 2)
+                    );
+                    const userScalable = parts['user-scalable'];
+                    const maxScale = parts['maximum-scale'] !== undefined
+                        ? Number.parseFloat(parts['maximum-scale'])
+                        : null;
+                    const disablesZoom = userScalable === 'no' || userScalable === '0';
+                    const restrictsScale = maxScale !== null && !Number.isNaN(maxScale) && maxScale < 2;
+
+                    if (disablesZoom || restrictsScale) {
+                        const html = meta.outerHTML || '<meta name="viewport">';
+                        findings.push({
+                            element: html.length > 140 ? `${html.slice(0, 140)}...` : html,
+                            selector: 'meta[name="viewport"]',
+                            message: disablesZoom
+                                ? 'Viewport meta tag disables user scaling (user-scalable=no)'
+                                : `Viewport meta tag restricts zoom (maximum-scale=${maxScale} < 2)`,
+                            suggestion: 'Remove user-scalable=no and allow maximum-scale of at least 2 (or omit it).',
+                            remediation_code: '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+                        });
+                    }
+                }
+                return findings;
+            }""")
+
+
+class TableAndFieldsetRule(AbstractRule):
+    @property
+    def metadata(self) -> RuleMetadata:
+        return RuleMetadata(
+            id="table-and-fieldset-structure",
+            description="Data tables must expose headers and grouped radio/checkbox sets must be labelled",
+            wcag_criterion="1.3.1",
+            level="A",
+            impact="serious",
+            applicability="page",
+            coverage_type="automated",
+        )
+
+    def evaluate(self, page: Page) -> List[Dict[str, Any]]:
+        return page.evaluate(
+            "() => {\n"
+            + STABLE_SELECTOR_JS
+            + """
+                const findings = [];
+                for (const table of document.querySelectorAll('table')) {
+                    const role = (table.getAttribute('role') || '').toLowerCase();
+                    if (role === 'presentation' || role === 'none') continue;
+                    const cells = table.querySelectorAll('td, th');
+                    if (cells.length === 0) continue;
+                    const headers = table.querySelectorAll('th, [role="columnheader"], [role="rowheader"]');
+                    if (headers.length === 0) {
+                        const html = table.outerHTML || '<table>';
+                        findings.push({
+                            element: html.length > 140 ? `${html.slice(0, 140)}...` : html,
+                            selector: getStableSelector(table),
+                            message: 'Data table has no header cells (<th> or columnheader/rowheader role)',
+                            suggestion: 'Use <thead> and <th scope="col"> / <th scope="row"> for data tables, or role="presentation" for layout tables.',
+                            remediation_code: '<table><thead><tr><th scope="col">Name</th></tr></thead><tbody><tr><td>Value</td></tr></tbody></table>',
+                        });
+                    }
+                }
+
+                const groups = new Map();
+                for (const input of document.querySelectorAll('input[type="radio"][name], input[type="checkbox"][name]')) {
+                    const style = window.getComputedStyle(input);
+                    if (style.display === 'none' || style.visibility === 'hidden') continue;
+                    const key = `${input.type}:${input.name}`;
+                    if (!groups.has(key)) groups.set(key, []);
+                    groups.get(key).push(input);
+                }
+
+                for (const [, inputs] of groups.entries()) {
+                    if (inputs.length < 2) continue;
+                    const first = inputs[0];
+                    const fieldset = first.closest('fieldset');
+                    const hasLegend = fieldset && (fieldset.querySelector('legend')?.textContent || '').trim().length > 0;
+                    const ariaGroup = first.closest('[role="radiogroup"], [role="group"]');
+                    const hasGroupName = ariaGroup && Boolean(
+                        (ariaGroup.getAttribute('aria-label') || '').trim() ||
+                        (ariaGroup.getAttribute('aria-labelledby') || '').trim()
+                    );
+                    if (!hasLegend && !hasGroupName) {
+                        const html = first.outerHTML || '<input>';
+                        findings.push({
+                            element: html.length > 140 ? `${html.slice(0, 140)}...` : html,
+                            selector: getStableSelector(first),
+                            message: `Grouped ${first.type} inputs (name="${first.name}") lack a <fieldset>/<legend> or labelled group`,
+                            suggestion: 'Wrap related radio buttons or checkboxes in a <fieldset> with a descriptive <legend>.',
+                            remediation_code: '<fieldset><legend>Choose an option</legend><label><input type="radio" name="opt"> Option 1</label></fieldset>',
+                        });
+                    }
+                }
+                return findings;
+            }"""
+        )

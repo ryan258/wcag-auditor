@@ -10,6 +10,99 @@ FOCUSABLE_SELECTOR = (
     "iframe, [tabindex]"
 )
 
+STABLE_SELECTOR_JS = """
+const getStableSelector = (element) => {
+    const testIdAttrs = ['data-testid', 'data-test-id', 'data-test', 'data-qa'];
+    const isUnique = (sel) => {
+        try {
+            return document.querySelectorAll(sel).length === 1;
+        } catch (e) {
+            return false;
+        }
+    };
+
+    for (const attr of testIdAttrs) {
+        if (element.hasAttribute(attr)) {
+            const val = element.getAttribute(attr);
+            if (val) {
+                const sel = `[${attr}="${CSS.escape(val)}"]`;
+                if (isUnique(sel)) return sel;
+            }
+        }
+    }
+
+    if (element.id) {
+        const sel = `#${CSS.escape(element.id)}`;
+        if (isUnique(sel)) return sel;
+    }
+
+    const path = [];
+    let current = element;
+    while (current && current.nodeType === Node.ELEMENT_NODE) {
+        let tag = current.tagName.toLowerCase();
+        let hasUniqueAttr = false;
+
+        for (const attr of testIdAttrs) {
+            if (current.hasAttribute(attr)) {
+                const val = current.getAttribute(attr);
+                if (val) {
+                    tag += `[${attr}="${CSS.escape(val)}"]`;
+                    hasUniqueAttr = true;
+                    break;
+                }
+            }
+        }
+
+        if (!hasUniqueAttr && current.id) {
+            tag += `#${CSS.escape(current.id)}`;
+            hasUniqueAttr = true;
+        }
+
+        if (hasUniqueAttr) {
+            path.unshift(tag);
+            const fullSel = path.join(' > ');
+            if (isUnique(fullSel)) {
+                return fullSel;
+            }
+        } else {
+            let sibling = current;
+            let nth = 1;
+            while (sibling.previousElementSibling) {
+                sibling = sibling.previousElementSibling;
+                if (sibling.tagName === current.tagName) {
+                    nth++;
+                }
+            }
+
+            let hasSameTagSiblings = false;
+            let sib = current.nextElementSibling;
+            while (sib) {
+                if (sib.tagName === current.tagName) {
+                    hasSameTagSiblings = true;
+                    break;
+                }
+                sib = sib.nextElementSibling;
+            }
+            sib = current.previousElementSibling;
+            while (sib) {
+                if (sib.tagName === current.tagName) {
+                    hasSameTagSiblings = true;
+                    break;
+                }
+                sib = sib.previousElementSibling;
+            }
+
+            if (hasSameTagSiblings) {
+                tag += `:nth-of-type(${nth})`;
+            }
+            path.unshift(tag);
+        }
+        current = current.parentElement;
+    }
+    return path.join(' > ');
+};
+"""
+
 
 LANGUAGE_HEURISTICS = {
     "en": {
@@ -351,123 +444,34 @@ def describe_element(locator: Locator, page: Page) -> Dict[str, Any]:
 
     try:
         # Get element properties via JS evaluation
-        info = locator.evaluate("""el => {
-                const getStableSelector = (element) => {
-                    const testIdAttrs = ['data-testid', 'data-test-id', 'data-test', 'data-qa'];
-
-                    const isUnique = (sel) => {
-                        try {
-                            return document.querySelectorAll(sel).length === 1;
-                        } catch (e) {
-                            return false;
-                        }
-                    };
-
-                    for (const attr of testIdAttrs) {
-                        if (element.hasAttribute(attr)) {
-                            const val = element.getAttribute(attr);
-                            if (val) {
-                                const sel = `[${attr}="${CSS.escape(val)}"]`;
-                                if (isUnique(sel)) return sel;
-                            }
-                        }
-                    }
-
-                    if (element.id) {
-                        const sel = `#${CSS.escape(element.id)}`;
-                        if (isUnique(sel)) return sel;
-                    }
-
-                    const path = [];
-                    let current = element;
-                    while (current && current.nodeType === Node.ELEMENT_NODE) {
-                        let tag = current.tagName.toLowerCase();
-                        let hasUniqueAttr = false;
-
-                        for (const attr of testIdAttrs) {
-                            if (current.hasAttribute(attr)) {
-                                const val = current.getAttribute(attr);
-                                if (val) {
-                                    tag += `[${attr}="${CSS.escape(val)}"]`;
-                                    hasUniqueAttr = true;
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (!hasUniqueAttr && current.id) {
-                            tag += `#${CSS.escape(current.id)}`;
-                            hasUniqueAttr = true;
-                        }
-
-                        if (hasUniqueAttr) {
-                            path.unshift(tag);
-                            const fullSel = path.join(' > ');
-                            if (isUnique(fullSel)) {
-                                return fullSel;
-                            }
-                        } else {
-                            let sibling = current;
-                            let nth = 1;
-                            while (sibling.previousElementSibling) {
-                                sibling = sibling.previousElementSibling;
-                                if (sibling.tagName === current.tagName) {
-                                    nth++;
-                                }
-                            }
-
-                            let hasSameTagSiblings = false;
-                            let sib = current.nextElementSibling;
-                            while (sib) {
-                                if (sib.tagName === current.tagName) {
-                                    hasSameTagSiblings = true;
-                                    break;
-                                }
-                                sib = sib.nextElementSibling;
-                            }
-                            sib = current.previousElementSibling;
-                            while (sib) {
-                                if (sib.tagName === current.tagName) {
-                                    hasSameTagSiblings = true;
-                                    break;
-                                }
-                                sib = sib.previousElementSibling;
-                            }
-
-                            if (hasSameTagSiblings) {
-                                tag += `:nth-of-type(${nth})`;
-                            }
-                            path.unshift(tag);
-                        }
-                        current = current.parentElement;
-                    }
-                    return path.join(' > ');
-                };
-
+        info = locator.evaluate(
+            f"""el => {{
+                {STABLE_SELECTOR_JS}
                 let frameContext = null;
                 const currentWindow = el.ownerDocument.defaultView;
-                if (currentWindow !== window) {
-                    try {
+                if (currentWindow !== window) {{
+                    try {{
                         const frameEl = currentWindow.frameElement;
-                        if (frameEl) {
-                            frameContext = {
+                        if (frameEl) {{
+                            frameContext = {{
                                 tagName: frameEl.tagName.toLowerCase(),
                                 src: frameEl.getAttribute('src') || '',
                                 id: frameEl.id || '',
                                 name: frameEl.name || ''
-                            };
-                        }
-                    } catch (e) {
-                        frameContext = { crossOrigin: true };
-                    }
-                }
+                            }};
+                        }}
+                    }} catch (e) {{
+                        frameContext = {{ crossOrigin: true }};
+                    }}
+                }}
 
-                return {
+                return {{
                     outerHTML: el.outerHTML,
                     stableSelector: getStableSelector(el),
                     frameContext: frameContext
-                };
-            }""")
+                }};
+            }}"""
+        )
     except Exception:
         info = {
             "outerHTML": "Unknown",

@@ -1,6 +1,7 @@
 from typing import List, Dict, Any
 from playwright.sync_api import Page
 from . import AbstractRule, RuleMetadata
+from .helpers import STABLE_SELECTOR_JS
 from .perceivable_rules import (
     ComplexAltTextRule,
     TimeBasedMediaRule,
@@ -10,6 +11,9 @@ from .perceivable_rules import (
     ContrastMinimumRule,
     FocusAppearanceRule,
     InlineLanguageChangeRule,
+    HeadingStructureRule,
+    ViewportZoomRule,
+    TableAndFieldsetRule,
 )
 from .operable_rules import (
     KeyboardAccessibilityRule,
@@ -22,6 +26,7 @@ from .operable_rules import (
     PointerCancellationRule,
     DraggingMovementsRule,
     TargetSizeRule,
+    LabelInNameRule,
 )
 from .understandable_rules import (
     PredictableNavigationRule,
@@ -36,6 +41,8 @@ from .understandable_rules import (
 from .robust_rules import (
     ARIAValidationRule,
     StatusMessagesRule,
+    AriaHiddenFocusRule,
+    DuplicateReferencedIdsRule,
 )
 
 class MissingLabelsRule(AbstractRule):
@@ -51,65 +58,83 @@ class MissingLabelsRule(AbstractRule):
         )
     
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
-        violations = []
-        locators = page.locator("input, select, textarea").all()
-        for loc in locators:
-            type_attr = loc.get_attribute("type")
-            if type_attr in ["hidden", "submit", "button", "reset", "image"]:
-                continue
-            
-            # Check implicit and explicit labels via JS
-            has_label = loc.evaluate("""el => {
-                if (el.labels && Array.from(el.labels).some(l => (l.textContent || l.innerText || '').trim().length > 0)) return true;
-                if (el.hasAttribute('aria-label') && el.getAttribute('aria-label').trim().length > 0) return true;
-                if (el.hasAttribute('aria-labelledby')) {
-                    const ids = el.getAttribute('aria-labelledby').trim().split(/\\s+/);
-                    const hasValidRef = ids.some(id => {
-                        const target = document.getElementById(id);
-                        return target && (target.textContent || target.innerText || '').trim().length > 0;
-                    });
-                    if (hasValidRef) return true;
+        return page.evaluate(
+            "() => {\n"
+            + STABLE_SELECTOR_JS
+            + """
+                const skipTypes = new Set(['hidden', 'submit', 'button', 'reset', 'image']);
+                const violations = [];
+                for (const el of document.querySelectorAll('input, select, textarea')) {
+                    const typeAttr = (el.getAttribute('type') || '').toLowerCase();
+                    if (skipTypes.has(typeAttr)) continue;
+
+                    let hasLabel = false;
+                    if (el.labels && Array.from(el.labels).some(l => (l.textContent || l.innerText || '').trim().length > 0)) {
+                        hasLabel = true;
+                    } else if ((el.getAttribute('aria-label') || '').trim().length > 0) {
+                        hasLabel = true;
+                    } else if (el.hasAttribute('aria-labelledby')) {
+                        const ids = (el.getAttribute('aria-labelledby') || '').trim().split(/\\s+/);
+                        hasLabel = ids.some(id => {
+                            const target = document.getElementById(id);
+                            return target && (target.textContent || target.innerText || '').trim().length > 0;
+                        });
+                    } else if ((el.getAttribute('title') || '').trim().length > 0) {
+                        hasLabel = true;
+                    }
+
+                    if (!hasLabel) {
+                        const html = el.outerHTML || `<${el.tagName.toLowerCase()}>`;
+                        violations.push({
+                            element: html.length > 100 ? `${html.slice(0, 100)}...` : html,
+                            selector: getStableSelector(el),
+                            message: 'Form input missing label',
+                            suggestion: 'Add a <label> element, wrap the input in a <label>, or use aria-label',
+                        });
+                    }
                 }
-                if (el.hasAttribute('title') && el.getAttribute('title').trim().length > 0) return true;
-                return false;
-            }""")
-            
-            if not has_label:
-                html_snippet = loc.evaluate("el => el.outerHTML")
-                violations.append({
-                    "element": html_snippet[:100] + "..." if len(html_snippet) > 100 else html_snippet,
-                    "message": "Form input missing label",
-                    "suggestion": "Add a <label> element, wrap the input in a <label>, or use aria-label",
-                    "locator": loc
-                })
-        return violations
+                return violations;
+            }"""
+        )
 
 class MissingLangRule(AbstractRule):
     @property
     def metadata(self) -> RuleMetadata:
         return RuleMetadata(
             id="missing-lang",
-            description="Page must have a lang attribute",
+            description="Page must have a valid lang attribute",
             wcag_criterion="3.1.1",
             level="A",
             impact="serious",
             applicability="page"
         )
-    
+
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
-        violations = []
-        locator = page.locator("html")
-        if locator.count() > 0:
-            lang = locator.first.get_attribute("lang")
-            if not lang:
-                html_snippet = locator.first.evaluate("el => el.outerHTML")
-                violations.append({
-                    "element": html_snippet[:100] + "..." if len(html_snippet) > 100 else html_snippet,
-                    "message": "HTML element missing lang attribute",
-                    "suggestion": 'Add lang attribute to <html> element (e.g., <html lang="en">)',
-                    "locator": locator.first
-                })
-        return violations
+        return page.evaluate("""() => {
+                const htmlEl = document.documentElement;
+                if (!htmlEl) return [];
+                const lang = (htmlEl.getAttribute('lang') || '').trim();
+                const raw = htmlEl.outerHTML || '<html>';
+                const snippet = raw.length > 100 ? `${raw.slice(0, 100)}...` : raw;
+                if (!lang) {
+                    return [{
+                        element: snippet,
+                        selector: 'html',
+                        message: 'HTML element missing lang attribute',
+                        suggestion: 'Add lang attribute to <html> element (e.g., <html lang="en">)',
+                    }];
+                }
+                const bcp47 = /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/;
+                if (!bcp47.test(lang)) {
+                    return [{
+                        element: snippet,
+                        selector: 'html',
+                        message: `HTML element has invalid BCP 47 lang attribute '${lang}'`,
+                        suggestion: 'Use a valid BCP 47 language tag (e.g., <html lang="en"> or <html lang="en-US">)',
+                    }];
+                }
+                return [];
+            }""")
 
 class EmptyLinksRule(AbstractRule):
     @property
@@ -122,33 +147,49 @@ class EmptyLinksRule(AbstractRule):
             impact="serious",
             applicability="link"
         )
-    
+
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
-        violations = []
-        locators = page.locator("a").all()
-        for loc in locators:
-            has_discernible_text = loc.evaluate("""el => {
-                if (el.textContent.trim().length > 0) return true;
-                if (el.hasAttribute('aria-label') && el.getAttribute('aria-label').trim().length > 0) return true;
-                if (el.hasAttribute('aria-labelledby')) return true;
-                if (el.hasAttribute('title') && el.getAttribute('title').trim().length > 0) return true;
-                
-                const imgs = el.querySelectorAll('img');
-                for (let img of imgs) {
-                    if (img.hasAttribute('alt') && img.getAttribute('alt').trim().length > 0) return true;
+        return page.evaluate(
+            "() => {\n"
+            + STABLE_SELECTOR_JS
+            + """
+                const violations = [];
+                for (const el of document.querySelectorAll('a')) {
+                    let hasText = (el.textContent || '').trim().length > 0;
+                    if (!hasText && (el.getAttribute('aria-label') || '').trim().length > 0) {
+                        hasText = true;
+                    }
+                    if (!hasText && el.hasAttribute('aria-labelledby')) {
+                        const ids = (el.getAttribute('aria-labelledby') || '').trim().split(/\\s+/);
+                        hasText = ids.some(id => {
+                            const target = document.getElementById(id);
+                            return target && (target.textContent || target.innerText || '').trim().length > 0;
+                        });
+                    }
+                    if (!hasText && (el.getAttribute('title') || '').trim().length > 0) {
+                        hasText = true;
+                    }
+                    if (!hasText) {
+                        for (const img of el.querySelectorAll('img')) {
+                            if ((img.getAttribute('alt') || '').trim().length > 0) {
+                                hasText = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!hasText) {
+                        const html = el.outerHTML || '<a>';
+                        violations.push({
+                            element: html.length > 100 ? `${html.slice(0, 100)}...` : html,
+                            selector: getStableSelector(el),
+                            message: 'Link has no discernible text',
+                            suggestion: 'Add text content, aria-label, or an image with non-empty alt text',
+                        });
+                    }
                 }
-                return false;
-            }""")
-            
-            if not has_discernible_text:
-                html_snippet = loc.evaluate("el => el.outerHTML")
-                violations.append({
-                    "element": html_snippet[:100] + "..." if len(html_snippet) > 100 else html_snippet,
-                    "message": "Link has no discernible text",
-                    "suggestion": "Add text content, aria-label, or an image with non-empty alt text",
-                    "locator": loc
-                })
-        return violations
+                return violations;
+            }"""
+        )
 
 class EmptyButtonsRule(AbstractRule):
     @property
@@ -161,40 +202,50 @@ class EmptyButtonsRule(AbstractRule):
             impact="critical",
             applicability="button"
         )
-    
+
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
-        violations = []
-        locators = page.locator("button").all()
-        for loc in locators:
-            has_discernible_text = loc.evaluate("""el => {
-                if (el.textContent.trim().length > 0) return true;
-                if (el.hasAttribute('aria-label') && el.getAttribute('aria-label').trim().length > 0) return true;
-                if (el.hasAttribute('aria-labelledby')) {
-                    const ids = el.getAttribute('aria-labelledby').trim().split(/\\s+/);
-                    const hasValidRef = ids.some(id => {
-                        const target = document.getElementById(id);
-                        return target && (target.textContent || target.innerText || '').trim().length > 0;
-                    });
-                    if (hasValidRef) return true;
+        return page.evaluate(
+            "() => {\n"
+            + STABLE_SELECTOR_JS
+            + """
+                const violations = [];
+                for (const el of document.querySelectorAll('button')) {
+                    let hasText = (el.textContent || '').trim().length > 0;
+                    if (!hasText && (el.getAttribute('aria-label') || '').trim().length > 0) {
+                        hasText = true;
+                    }
+                    if (!hasText && el.hasAttribute('aria-labelledby')) {
+                        const ids = (el.getAttribute('aria-labelledby') || '').trim().split(/\\s+/);
+                        hasText = ids.some(id => {
+                            const target = document.getElementById(id);
+                            return target && (target.textContent || target.innerText || '').trim().length > 0;
+                        });
+                    }
+                    if (!hasText && (el.getAttribute('title') || '').trim().length > 0) {
+                        hasText = true;
+                    }
+                    if (!hasText) {
+                        const img = el.querySelector('img[alt], svg[aria-label]');
+                        if (img) {
+                            if ((img.getAttribute('alt') || '').trim().length > 0 ||
+                                (img.getAttribute('aria-label') || '').trim().length > 0) {
+                                hasText = true;
+                            }
+                        }
+                    }
+                    if (!hasText) {
+                        const html = el.outerHTML || '<button>';
+                        violations.push({
+                            element: html.length > 100 ? `${html.slice(0, 100)}...` : html,
+                            selector: getStableSelector(el),
+                            message: 'Button has no discernible text',
+                            suggestion: 'Add text content, aria-label, or title attribute',
+                        });
+                    }
                 }
-                if (el.hasAttribute('title') && el.getAttribute('title').trim().length > 0) return true;
-                const img = el.querySelector('img[alt], svg[aria-label]');
-                if (img) {
-                    if (img.hasAttribute('alt') && img.getAttribute('alt').trim().length > 0) return true;
-                    if (img.hasAttribute('aria-label') && img.getAttribute('aria-label').trim().length > 0) return true;
-                }
-                return false;
-            }""")
-            
-            if not has_discernible_text:
-                html_snippet = loc.evaluate("el => el.outerHTML")
-                violations.append({
-                    "element": html_snippet[:100] + "..." if len(html_snippet) > 100 else html_snippet,
-                    "message": "Button has no discernible text",
-                    "suggestion": "Add text content, aria-label, or title attribute",
-                    "locator": loc
-                })
-        return violations
+                return violations;
+            }"""
+        )
 
 class MissingTitleRule(AbstractRule):
     @property
@@ -207,7 +258,7 @@ class MissingTitleRule(AbstractRule):
             impact="serious",
             applicability="page"
         )
-    
+
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
         title = page.title()
         if not title or not title.strip():
@@ -229,19 +280,23 @@ class AutofocusInputsRule(AbstractRule):
             impact="minor",
             applicability="form"
         )
-    
+
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
-        violations = []
-        locators = page.locator("[autofocus]").all()
-        for loc in locators:
-            html_snippet = loc.evaluate("el => el.outerHTML")
-            violations.append({
-                "element": html_snippet[:100] + "..." if len(html_snippet) > 100 else html_snippet,
-                "message": "Element has autofocus attribute",
-                "suggestion": "Remove autofocus to avoid disorienting users",
-                "locator": loc
-            })
-        return violations
+        return page.evaluate(
+            "() => {\n"
+            + STABLE_SELECTOR_JS
+            + """
+                return Array.from(document.querySelectorAll('[autofocus]')).map(el => {
+                    const html = el.outerHTML || `<${el.tagName.toLowerCase()}>`;
+                    return {
+                        element: html.length > 100 ? `${html.slice(0, 100)}...` : html,
+                        selector: getStableSelector(el),
+                        message: 'Element has autofocus attribute',
+                        suggestion: 'Remove autofocus to avoid disorienting users',
+                    };
+                });
+            }"""
+        )
 
 class MissingAltTextRule(AbstractRule):
     """DEPRECATED: Use ComplexAltTextRule from perceivable_rules instead.
@@ -276,6 +331,9 @@ def get_core_rules() -> List[AbstractRule]:
         AudioDescriptionRule(),
         AdaptableLandmarksRule(),
         AdaptableReadingSeqRule(),
+        HeadingStructureRule(),
+        ViewportZoomRule(),
+        TableAndFieldsetRule(),
         ContrastMinimumRule(),
         FocusAppearanceRule(),
         KeyboardAccessibilityRule(),
@@ -288,6 +346,7 @@ def get_core_rules() -> List[AbstractRule]:
         PointerCancellationRule(),
         DraggingMovementsRule(),
         TargetSizeRule(),
+        LabelInNameRule(),
         PredictableNavigationRule(),
         InputAssistanceRule(),
         LabelsInstructionsRule(),
@@ -298,4 +357,6 @@ def get_core_rules() -> List[AbstractRule]:
         IdentifyInputPurposeRule(),
         ARIAValidationRule(),
         StatusMessagesRule(),
+        AriaHiddenFocusRule(),
+        DuplicateReferencedIdsRule(),
     ]

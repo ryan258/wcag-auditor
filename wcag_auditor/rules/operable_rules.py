@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional, Set
 from playwright.sync_api import Page
 
 from . import AbstractRule, RuleMetadata
-from .helpers import build_finding, language_heuristic, locator_html
+from .helpers import STABLE_SELECTOR_JS, build_finding, language_heuristic, locator_html
 
 
 class KeyboardAccessibilityRule(AbstractRule):
@@ -16,6 +16,7 @@ class KeyboardAccessibilityRule(AbstractRule):
             level="A",
             impact="critical",
             applicability="interactive",
+            coverage_type="needs-review-only",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -102,6 +103,7 @@ class KeyboardTrapRule(AbstractRule):
             level="A",
             impact="critical",
             applicability="interactive",
+            coverage_type="needs-review-only",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -149,6 +151,7 @@ class EnoughTimeRule(AbstractRule):
             level="A",
             impact="serious",
             applicability="page",
+            coverage_type="partial-heuristic",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -263,6 +266,7 @@ class LinkPurposeRule(AbstractRule):
             level="A",
             impact="serious",
             applicability="link",
+            coverage_type="partial-heuristic",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -435,6 +439,7 @@ class PointerGesturesRule(AbstractRule):
             level="A",
             impact="serious",
             applicability="interactive",
+            coverage_type="needs-review-only",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -498,6 +503,7 @@ class PointerCancellationRule(AbstractRule):
             level="A",
             impact="serious",
             applicability="interactive",
+            coverage_type="partial-heuristic",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -556,6 +562,7 @@ class DraggingMovementsRule(AbstractRule):
             level="AA",
             impact="serious",
             applicability="interactive",
+            coverage_type="needs-review-only",
         )
 
     def evaluate(self, page: Page) -> List[Dict[str, Any]]:
@@ -661,3 +668,48 @@ class TargetSizeRule(AbstractRule):
                     )
                 )
         return violations
+
+
+class LabelInNameRule(AbstractRule):
+    @property
+    def metadata(self) -> RuleMetadata:
+        return RuleMetadata(
+            id="label-in-name",
+            description="Interactive controls with visible text must include that text in their accessible name",
+            wcag_criterion="2.5.3",
+            level="A",
+            impact="serious",
+            applicability="interactive",
+            coverage_type="automated",
+        )
+
+    def evaluate(self, page: Page) -> List[Dict[str, Any]]:
+        return page.evaluate(
+            "() => {\n"
+            + STABLE_SELECTOR_JS
+            + """
+                const normalize = (s) => (s || '').toLowerCase().replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').replace(/\\s+/g, ' ').trim();
+                const controls = document.querySelectorAll(
+                    'button[aria-label], a[href][aria-label], [role="button"][aria-label], [role="link"][aria-label]'
+                );
+                const findings = [];
+                for (const el of controls) {
+                    const style = window.getComputedStyle(el);
+                    if (style.display === 'none' || style.visibility === 'hidden') continue;
+                    const visibleText = normalize(el.innerText || el.textContent || '');
+                    const ariaLabel = normalize(el.getAttribute('aria-label') || '');
+                    if (!visibleText || !ariaLabel) continue;
+                    if (!ariaLabel.includes(visibleText)) {
+                        const html = el.outerHTML || `<${el.tagName.toLowerCase()}>`;
+                        findings.push({
+                            element: html.length > 140 ? `${html.slice(0, 140)}...` : html,
+                            selector: getStableSelector(el),
+                            message: `Accessible name "${el.getAttribute('aria-label')}" does not contain visible label "${(el.innerText || el.textContent || '').trim()}"`,
+                            suggestion: 'Include the visible text verbatim inside aria-label, or remove redundant aria-label.',
+                            remediation_code: '<button aria-label="Save changes">Save</button>',
+                        });
+                    }
+                }
+                return findings;
+            }"""
+        )
