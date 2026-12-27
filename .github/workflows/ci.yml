@@ -8,6 +8,10 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      # The Python this project's .venv uses on the Mac. Left to itself uv took the
+      # runner's 3.14, and the locked greenlet 3.1.1 has no build for it.
+      UV_PYTHON: "3.12"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v4
