@@ -7,7 +7,9 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # ubuntu-latest moved to 26.04, and the locked Playwright 1.58 has no Chromium
+    # build for it. Go back to ubuntu-latest when the lock moves to a Playwright that does.
+    runs-on: ubuntu-24.04
     env:
       # The Python this project's .venv uses on the Mac. Left to itself uv took the
       # runner's 3.14, and the locked greenlet 3.1.1 has no build for it.
